@@ -8,7 +8,7 @@ import {
   shift,
 } from '@floating-ui/dom';
 
-interface MenuOptions {
+export interface MenuOptions {
   animation?: {
     duration?: number;
   };
@@ -28,7 +28,7 @@ interface MenuOptions {
   };
 }
 
-interface MenuPopoverOptions {
+export interface MenuPopoverOptions {
   arrow?: boolean;
   middleware?: Middleware[];
   placement?: Placement;
