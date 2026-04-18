@@ -9,29 +9,29 @@ import {
 } from '@floating-ui/dom';
 
 export interface MenuOptions {
-  animation?: {
-    duration?: number;
+  readonly animation?: {
+    readonly duration?: number;
   };
-  delay?: number;
-  popover?: {
-    menu?: MenuPopoverOptions;
-    submenu?: MenuPopoverOptions;
-    transformOrigin?: boolean;
+  readonly delay?: number;
+  readonly popover?: {
+    readonly menu?: MenuPopoverOptions;
+    readonly submenu?: MenuPopoverOptions;
+    readonly transformOrigin?: boolean;
   };
-  selector?: {
-    checkboxItem?: string;
-    group?: string;
-    item?: string;
-    list?: string;
-    radioItem?: string;
-    trigger?: string;
+  readonly selector?: {
+    readonly checkboxItem?: string;
+    readonly group?: string;
+    readonly item?: string;
+    readonly list?: string;
+    readonly radioItem?: string;
+    readonly trigger?: string;
   };
 }
 
 export interface MenuPopoverOptions {
-  arrow?: boolean;
-  middleware?: Middleware[];
-  placement?: Placement;
+  readonly arrow?: boolean;
+  readonly middleware?: Middleware[];
+  readonly placement?: Placement;
 }
 
 type DeepRequired<T> = T extends (...args: unknown[]) => unknown
@@ -115,7 +115,7 @@ export default class Menu {
     };
 
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.#settings.animation.duration = 0;
+      Object.assign(this.#settings.animation, { duration: 0 });
     }
 
     this.#isSubmenu = submenu;
@@ -144,6 +144,7 @@ export default class Menu {
 
     for (const item of this.#itemElements) {
       const shortcuts = item.getAttribute('aria-keyshortcuts');
+
       const keys = (shortcuts?.split(/\s+/) ?? [item.textContent.trim()[0]])
         .filter((key) => {
           return /^\S$/i.test(key);
@@ -223,10 +224,10 @@ export default class Menu {
 
     this.#controller.abort();
 
-    this.#clearSubmenuTimer();
-
     this.#cleanupPopover?.();
     this.#cleanupPopover = null;
+
+    this.#clearSubmenuTimer();
 
     Menu.#menus = Menu.#menus.filter((menu) => {
       return menu !== this;
