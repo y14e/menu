@@ -94,7 +94,6 @@ export default class Menu {
     }
 
     this.#rootElement = root;
-
     this.#settings = {
       ...this.#defaults,
       ...options,
@@ -119,13 +118,10 @@ export default class Menu {
     }
 
     this.#isSubmenu = submenu;
-
     const { selector } = this.#settings;
-
     this.#triggerElement = this.#rootElement.querySelector<HTMLElement>(
       selector[!this.#isSubmenu ? 'trigger' : 'item'],
     );
-
     const list = this.#rootElement.querySelector<HTMLElement>(selector.list);
 
     if (!list) {
@@ -133,7 +129,6 @@ export default class Menu {
     }
 
     this.#listElement = list;
-
     this.#itemElements = this.#listElement.querySelectorAll<HTMLElement>(
       `${selector.item}:not(:scope ${selector.list} *)`,
     );
@@ -144,7 +139,6 @@ export default class Menu {
 
     for (const item of this.#itemElements) {
       const shortcuts = item.getAttribute('aria-keyshortcuts');
-
       const keys = (shortcuts?.split(/\s+/) ?? [item.textContent.trim()[0]])
         .filter((key) => {
           return /^\S$/i.test(key);
@@ -221,20 +215,14 @@ export default class Menu {
     }
 
     this.#destroyed = true;
-
     this.#controller.abort();
-
     this.#cleanupPopover?.();
     this.#cleanupPopover = null;
-
     this.#clearSubmenuTimer();
-
     Menu.#menus = Menu.#menus.filter((menu) => {
       return menu !== this;
     });
-
     this.#rootElement.removeAttribute('data-menu-initialized');
-
     await Promise.all(
       this.#submenus.map((submenu) => {
         return submenu.destroy();
@@ -256,28 +244,23 @@ export default class Menu {
 
   #initialize(): void {
     const { signal } = this.#controller;
-
     document.addEventListener('pointerdown', this.#onOutsidePointerDown, {
       signal,
     });
-
     this.#rootElement.addEventListener('focusin', this.#onRootFocusIn, {
       signal,
     });
-
     this.#rootElement.addEventListener('focusout', this.#onRootFocusOut, {
       signal,
     });
 
     if (this.#triggerElement) {
       const id = Math.random().toString(36).slice(-8);
-
       this.#listElement.id ||= `menu-list-${id}`;
       this.#triggerElement.setAttribute('aria-controls', this.#listElement.id);
       this.#triggerElement.setAttribute('aria-expanded', 'false');
       this.#triggerElement.setAttribute('aria-haspopup', 'true');
       this.#triggerElement.id ||= `menu-trigger-${id}`;
-
       this.#triggerElement.setAttribute(
         'tabindex',
         this.#isFocusable(this.#triggerElement) && !this.#isSubmenu
@@ -292,11 +275,9 @@ export default class Menu {
       this.#triggerElement.addEventListener('click', this.#onTriggerClick, {
         signal,
       });
-
       this.#triggerElement.addEventListener('keydown', this.#onTriggerKeyDown, {
         signal,
       });
-
       this.#listElement.setAttribute(
         'aria-labelledby',
         `${this.#listElement.getAttribute('aria-labelledby') ?? ''} ${
@@ -306,7 +287,6 @@ export default class Menu {
     }
 
     this.#listElement.setAttribute('role', 'menu');
-
     this.#listElement.addEventListener('keydown', this.#onListKeyDown, {
       signal,
     });
@@ -398,7 +378,6 @@ export default class Menu {
 
   #onTriggerClick = (event: MouseEvent): void => {
     event.preventDefault();
-
     this.#toggle(
       !this.#isSubmenu
         ? this.#triggerElement?.getAttribute('aria-expanded') !== 'true'
@@ -421,9 +400,7 @@ export default class Menu {
 
     event.preventDefault();
     event.stopPropagation();
-
     this.open();
-
     const focusables: HTMLElement[] = [];
 
     for (const item of this.#itemElements) {
@@ -492,7 +469,6 @@ export default class Menu {
 
     event.preventDefault();
     event.stopPropagation();
-
     const focusables: HTMLElement[] = [];
 
     for (const item of this.#itemElements) {
@@ -537,11 +513,9 @@ export default class Menu {
         targetFocusables = this.#itemElementsByFirstChar[
           key.toLowerCase()
         ].filter(this.#isFocusable);
-
         const foundIndex = targetFocusables.findIndex((focusable) => {
           return focusables.indexOf(focusable) > currentIndex;
         });
-
         newIndex = foundIndex !== -1 ? foundIndex : 0;
       }
     }
@@ -571,7 +545,6 @@ export default class Menu {
 
   #onItemPointerEnter = (event: PointerEvent): void => {
     this.#clearSubmenuTimer();
-
     const item = event.currentTarget;
 
     if (!(item instanceof HTMLElement)) {
@@ -688,39 +661,42 @@ export default class Menu {
     const opacity = getComputedStyle(this.#listElement).getPropertyValue(
       'opacity',
     );
-
     this.#animation?.cancel();
-
     this.#animation = this.#listElement.animate(
       { opacity: open ? [opacity, '1'] : [opacity, '0'] },
       { duration: this.#settings.animation.duration, easing: 'ease' },
     );
-
     const cleanupAnimation = (): void => {
       this.#animation = null;
     };
-
-    this.#animation.addEventListener('cancel', cleanupAnimation);
-
-    this.#animation.addEventListener('finish', (): void => {
-      cleanupAnimation();
-
-      if (!open) {
-        this.#listElement.removeAttribute('data-menu-placement');
-        this.#listElement.style.setProperty('display', 'none');
-        this.#listElement.style.removeProperty('left');
-        this.#listElement.style.removeProperty('top');
-        this.#listElement.style.removeProperty('transform-origin');
-
-        if (this.#arrowElement) {
-          this.#arrowElement.style.removeProperty('left');
-          this.#arrowElement.style.removeProperty('rotate');
-          this.#arrowElement.style.removeProperty('top');
-        }
-      }
-
-      this.#listElement.style.removeProperty('opacity');
+    const { signal } = this.#controller;
+    this.#animation.addEventListener('cancel', cleanupAnimation, {
+      once: true,
+      signal,
     });
+    this.#animation.addEventListener(
+      'finish',
+      (): void => {
+        cleanupAnimation();
+
+        if (!open) {
+          this.#listElement.removeAttribute('data-menu-placement');
+          this.#listElement.style.setProperty('display', 'none');
+          this.#listElement.style.removeProperty('left');
+          this.#listElement.style.removeProperty('top');
+          this.#listElement.style.removeProperty('transform-origin');
+
+          if (this.#arrowElement) {
+            this.#arrowElement.style.removeProperty('left');
+            this.#arrowElement.style.removeProperty('rotate');
+            this.#arrowElement.style.removeProperty('top');
+          }
+        }
+
+        this.#listElement.style.removeProperty('opacity');
+      },
+      { once: true, signal },
+    );
   }
 
   #clearSubmenuTimer(): void {
@@ -757,8 +733,8 @@ export default class Menu {
 
       for (const item of this.#itemElements) {
         if (!found && this.#isFocusable(item)) {
-          item.setAttribute('tabindex', '0');
           found = true;
+          item.setAttribute('tabindex', '0');
         } else {
           item.setAttribute('tabindex', '-1');
         }
@@ -829,19 +805,16 @@ export default class Menu {
           }
 
           const { x: arrowX, y: arrowY } = data;
-
           this.#arrowElement.style.setProperty(
             'left',
             arrowX != null ? `${arrowX}px` : '',
           );
-
           this.#arrowElement.style.setProperty(
             'top',
             arrowY != null
               ? `${arrowY - this.#arrowElement.offsetHeight / 2}px`
               : '',
           );
-
           const side = placement.split('-')[0];
 
           if (!side) {
@@ -865,12 +838,10 @@ export default class Menu {
             style.position,
             `${this.#arrowElement.offsetWidth / -2}px`,
           );
-
           this.#arrowElement.style.setProperty('rotate', style.rotate);
         },
       );
     };
-
     compute();
 
     if (!this.#cleanupPopover) {
