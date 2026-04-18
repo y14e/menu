@@ -236,15 +236,9 @@ export default class Menu {
 
   #initialize(): void {
     const { signal } = this.#controller;
-    document.addEventListener('pointerdown', this.#onOutsidePointerDown, {
-      signal,
-    });
-    this.#rootElement.addEventListener('focusin', this.#onRootFocusIn, {
-      signal,
-    });
-    this.#rootElement.addEventListener('focusout', this.#onRootFocusOut, {
-      signal,
-    });
+    document.addEventListener('pointerdown', this.#onOutsidePointerDown, { signal });
+    this.#rootElement.addEventListener('focusin', this.#onRootFocusIn, { signal });
+    this.#rootElement.addEventListener('focusout', this.#onRootFocusOut, { signal });
 
     if (this.#triggerElement) {
       const id = Math.random().toString(36).slice(-8);
@@ -262,12 +256,8 @@ export default class Menu {
         this.#triggerElement.style.setProperty('pointer-events', 'none');
       }
 
-      this.#triggerElement.addEventListener('click', this.#onTriggerClick, {
-        signal,
-      });
-      this.#triggerElement.addEventListener('keydown', this.#onTriggerKeyDown, {
-        signal,
-      });
+      this.#triggerElement.addEventListener('click', this.#onTriggerClick, { signal });
+      this.#triggerElement.addEventListener('keydown', this.#onTriggerKeyDown, { signal });
       this.#listElement.setAttribute(
         'aria-labelledby',
         `${this.#listElement.getAttribute('aria-labelledby') ?? ''} ${this.#triggerElement.id}`.trim(),
@@ -275,9 +265,7 @@ export default class Menu {
     }
 
     this.#listElement.setAttribute('role', 'menu');
-    this.#listElement.addEventListener('keydown', this.#onListKeyDown, {
-      signal,
-    });
+    this.#listElement.addEventListener('keydown', this.#onListKeyDown, { signal });
 
     for (const item of this.#itemElements) {
       const parent = item.parentElement;
@@ -300,12 +288,8 @@ export default class Menu {
 
       item.addEventListener('blur', this.#onItemBlur, { signal });
       item.addEventListener('focus', this.#onItemFocus, { signal });
-      item.addEventListener('pointerenter', this.#onItemPointerEnter, {
-        signal,
-      });
-      item.addEventListener('pointerleave', this.#onItemPointerLeave, {
-        signal,
-      });
+      item.addEventListener('pointerenter', this.#onItemPointerEnter, { signal });
+      item.addEventListener('pointerleave', this.#onItemPointerLeave, { signal });
     }
 
     for (const item of this.#checkboxItemElements) {
@@ -629,14 +613,13 @@ export default class Menu {
       { opacity: open ? [opacity, '1'] : [opacity, '0'] },
       { duration: this.#settings.animation.duration, easing: 'ease' },
     );
+
     const cleanupAnimation = (): void => {
       this.#animation = null;
     };
+
     const { signal } = this.#controller;
-    this.#animation.addEventListener('cancel', cleanupAnimation, {
-      once: true,
-      signal,
-    });
+    this.#animation.addEventListener('cancel', cleanupAnimation, { once: true, signal });
     this.#animation.addEventListener(
       'finish',
       (): void => {
