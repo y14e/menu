@@ -421,6 +421,7 @@ export default class Menu {
         if (char) {
           event.stopPropagation();
         }
+
         return;
       }
     }
