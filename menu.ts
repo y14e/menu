@@ -81,7 +81,7 @@ export default class Menu {
   #radioItemElements: HTMLElement[] = [];
   #radioItemElementsByGroup: Map<HTMLElement, HTMLElement[]> = new Map();
   #arrowElement: HTMLElement | null;
-  #eventController = new AbortController();
+  #controller = new AbortController();
   #animation: Animation | null = null;
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
@@ -221,7 +221,8 @@ export default class Menu {
 
     this.#destroyed = true;
 
-    this.#eventController.abort();
+    this.#controller.abort();
+
     this.#clearSubmenuTimer();
 
     this.#cleanupPopover?.();
@@ -253,7 +254,7 @@ export default class Menu {
   }
 
   #initialize(): void {
-    const { signal } = this.#eventController;
+    const { signal } = this.#controller;
 
     document.addEventListener('pointerdown', this.#onOutsidePointerDown, {
       signal,
