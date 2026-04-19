@@ -574,8 +574,9 @@ export default class Menu {
         menu.close();
       }
 
-      this.#listElement.style.setProperty('display', 'block');
-      this.#listElement.style.setProperty('opacity', '0');
+      const { style } = this.#listElement;
+      style.setProperty('display', 'block');
+      style.setProperty('opacity', '0');
 
       if (this.#triggerElement) {
         this.#updatePopover();
@@ -625,22 +626,24 @@ export default class Menu {
       'finish',
       (): void => {
         cleanupAnimation();
+        const { style: listStyle } = this.#listElement;
 
         if (!open) {
           this.#listElement.removeAttribute('data-menu-placement');
-          this.#listElement.style.setProperty('display', 'none');
-          this.#listElement.style.removeProperty('left');
-          this.#listElement.style.removeProperty('top');
-          this.#listElement.style.removeProperty('transform-origin');
+          listStyle.setProperty('display', 'none');
+          listStyle.removeProperty('left');
+          listStyle.removeProperty('top');
+          listStyle.removeProperty('transform-origin');
 
           if (this.#arrowElement) {
-            this.#arrowElement.style.removeProperty('left');
-            this.#arrowElement.style.removeProperty('rotate');
-            this.#arrowElement.style.removeProperty('top');
+            const { style: arrowStyle } = this.#arrowElement;
+            arrowStyle.removeProperty('left');
+            arrowStyle.removeProperty('rotate');
+            arrowStyle.removeProperty('top');
           }
         }
 
-        this.#listElement.style.removeProperty('opacity');
+        listStyle.removeProperty('opacity');
       },
       { once: true, signal },
     );
@@ -712,12 +715,13 @@ export default class Menu {
           placement: Placement;
           middlewareData: MiddlewareData;
         }) => {
-          this.#listElement.style.setProperty('left', `${listX}px`);
-          this.#listElement.style.setProperty('top', `${listY}px`);
+          const { style: listStyle } = this.#listElement;
+          listStyle.setProperty('left', `${listX}px`);
+          listStyle.setProperty('top', `${listY}px`);
           this.#listElement.setAttribute('data-menu-placement', placement);
 
           if (this.#settings.popover.transformOrigin) {
-            this.#listElement.style.setProperty(
+            listStyle.setProperty(
               'transform-origin',
               (
                 {
@@ -749,11 +753,9 @@ export default class Menu {
           }
 
           const { x: arrowX, y: arrowY } = data;
-          this.#arrowElement.style.setProperty('left', arrowX != null ? `${arrowX}px` : '');
-          this.#arrowElement.style.setProperty(
-            'top',
-            arrowY != null ? `${arrowY - this.#arrowElement.offsetHeight / 2}px` : '',
-          );
+          const { style: arrowStyle } = this.#arrowElement;
+          arrowStyle.setProperty('left', arrowX != null ? `${arrowX}px` : '');
+          arrowStyle.setProperty('top', arrowY != null ? `${arrowY - this.#arrowElement.offsetHeight / 2}px` : '');
           const side = placement.split('-')[0];
 
           if (!side) {
@@ -773,8 +775,8 @@ export default class Menu {
             return;
           }
 
-          this.#arrowElement.style.setProperty(style.position, `${this.#arrowElement.offsetWidth / -2}px`);
-          this.#arrowElement.style.setProperty('rotate', style.rotate);
+          arrowStyle.setProperty(style.position, `${this.#arrowElement.offsetWidth / -2}px`);
+          arrowStyle.setProperty('rotate', style.rotate);
         },
       );
     };
