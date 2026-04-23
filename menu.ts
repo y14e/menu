@@ -78,10 +78,10 @@ export default class Menu {
   #animation: Animation | null = null;
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
-  #destroyed = false;
+  #isDestroyed = false;
   #cleanupPopover: (() => void) | null = null;
 
-  constructor(root: HTMLElement, options: MenuOptions = {}, submenu = false) {
+  constructor(root: HTMLElement, options: MenuOptions = {}, isSubmenu = false) {
     if (!root) {
       throw new Error('Root element missing.');
     }
@@ -110,7 +110,7 @@ export default class Menu {
       Object.assign(this.#settings.animation, { duration: 0 });
     }
 
-    this.#isSubmenu = submenu;
+    this.#isSubmenu = isSubmenu;
     const { selector } = this.#settings;
     this.#triggerElement = this.#rootElement.querySelector<HTMLElement>(
       selector[!this.#isSubmenu ? 'trigger' : 'item'],
@@ -201,12 +201,12 @@ export default class Menu {
     this.#toggle(false);
   }
 
-  async destroy(force = false): Promise<void> {
-    if (this.#destroyed) {
+  async destroy(isForce = false): Promise<void> {
+    if (this.#isDestroyed) {
       return;
     }
 
-    this.#destroyed = true;
+    this.#isDestroyed = true;
     this.#controller.abort();
     this.#cleanupPopover?.();
     this.#cleanupPopover = null;
@@ -225,7 +225,7 @@ export default class Menu {
       return;
     }
 
-    if (!force) {
+    if (!isForce) {
       try {
         await this.#animation.finished;
       } catch {}
@@ -556,18 +556,18 @@ export default class Menu {
     }
   };
 
-  #toggle(open: boolean): void {
-    if (String(open) === this.#triggerElement?.getAttribute('aria-expanded')) {
+  #toggle(isOpen: boolean): void {
+    if (String(isOpen) === this.#triggerElement?.getAttribute('aria-expanded')) {
       return;
     }
 
     if (this.#triggerElement) {
       requestAnimationFrame(() => {
-        this.#triggerElement?.setAttribute('aria-expanded', String(open));
+        this.#triggerElement?.setAttribute('aria-expanded', String(isOpen));
       });
     }
 
-    if (open) {
+    if (isOpen) {
       for (const menu of Menu.#menus.filter((m) => {
         return !m.#rootElement.contains(this.#rootElement);
       })) {
@@ -604,7 +604,7 @@ export default class Menu {
       return;
     }
 
-    if (!open) {
+    if (!isOpen) {
       this.#cleanupPopover?.();
       this.#cleanupPopover = null;
     }
@@ -612,7 +612,7 @@ export default class Menu {
     const opacity = getComputedStyle(this.#listElement).getPropertyValue('opacity');
     this.#animation?.cancel();
     this.#animation = this.#listElement.animate(
-      { opacity: open ? [opacity, '1'] : [opacity, '0'] },
+      { opacity: isOpen ? [opacity, '1'] : [opacity, '0'] },
       { duration: this.#settings.animation.duration, easing: 'ease' },
     );
 
@@ -628,7 +628,7 @@ export default class Menu {
         cleanupAnimation();
         const { style: listStyle } = this.#listElement;
 
-        if (!open) {
+        if (!isOpen) {
           this.#listElement.removeAttribute('data-menu-placement');
           listStyle.setProperty('display', 'none');
           listStyle.removeProperty('left');
@@ -670,17 +670,17 @@ export default class Menu {
     return element.getAttribute('aria-disabled') !== 'true' && !element.hasAttribute('disabled');
   }
 
-  #resetTabIndex(force = false): void {
-    if (this.#triggerElement || force) {
+  #resetTabIndex(isForce = false): void {
+    if (this.#triggerElement || isForce) {
       for (const item of this.#itemElements) {
         item.setAttribute('tabindex', '-1');
       }
     } else {
-      let found = false;
+      let isFound = false;
 
       for (const item of this.#itemElements) {
-        if (!found && this.#isFocusable(item)) {
-          found = true;
+        if (!isFound && this.#isFocusable(item)) {
+          isFound = true;
           item.setAttribute('tabindex', '0');
         } else {
           item.setAttribute('tabindex', '-1');
