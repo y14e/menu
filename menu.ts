@@ -133,7 +133,7 @@ export default class Menu {
     for (const item of this.#itemElements) {
       const shortcuts = item.getAttribute('aria-keyshortcuts');
       const keys = (shortcuts?.split(/\s+/) ?? [item.textContent?.trim()[0] ?? ''])
-        .filter((key): key is string => {
+        .filter((key) => {
           return /^\S$/i.test(key);
         })
         .map((key) => {
@@ -508,7 +508,7 @@ export default class Menu {
       return;
     }
 
-    this.#submenuTimer = setTimeout(() => {
+    this.#submenuTimer = setTimeout((): void => {
       for (const submenu of this.#submenus) {
         submenu.#toggle(submenu.#triggerElement === item);
       }
@@ -624,7 +624,7 @@ export default class Menu {
     this.#animation.addEventListener('cancel', cleanupAnimation, { once: true, signal });
     this.#animation.addEventListener(
       'finish',
-      (): void => {
+      () => {
         cleanupAnimation();
         const { style: listStyle } = this.#listElement;
 
