@@ -63,7 +63,7 @@ export default class Menu {
       radioItem: '[role="menuitemradio"]',
       trigger: '[data-menu-trigger]',
     },
-  } satisfies DeepRequired<MenuOptions>;
+  };
   #settings: DeepRequired<MenuOptions>;
   #isSubmenu: boolean;
   #triggerElement: HTMLElement | null;
