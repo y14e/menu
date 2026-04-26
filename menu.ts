@@ -577,6 +577,7 @@ export default class Menu {
 
     const { signal } = this.#controller;
     this.#animation.addEventListener('cancel', cleanupAnimation, { once: true, signal });
+
     this.#animation.addEventListener(
       'finish',
       () => {
@@ -734,6 +735,7 @@ export default class Menu {
         },
       );
     };
+
     compute();
 
     if (!this.#cleanupPopover) {
