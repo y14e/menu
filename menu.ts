@@ -218,7 +218,7 @@ export default class Menu {
     this.#animation.cancel();
   }
 
-  #initialize(): void {
+  #initialize() {
     const { signal } = this.#controller;
     document.addEventListener('pointerdown', this.#onOutsidePointerDown, { signal });
     this.#rootElement.addEventListener('focusin', this.#onRootFocusIn, { signal });
@@ -291,7 +291,7 @@ export default class Menu {
     Menu.#menus.push(this);
   }
 
-  #onOutsidePointerDown = (event: PointerEvent): void => {
+  #onOutsidePointerDown = (event: PointerEvent) => {
     if (event.composedPath().includes(this.#rootElement) || !this.#triggerElement) {
       return;
     }
@@ -300,7 +300,7 @@ export default class Menu {
     this.close();
   };
 
-  #onRootFocusIn = (event: FocusEvent): void => {
+  #onRootFocusIn = (event: FocusEvent) => {
     const related = event.relatedTarget;
 
     if (
@@ -314,7 +314,7 @@ export default class Menu {
     this.#resetTabIndex(true);
   };
 
-  #onRootFocusOut = (event: FocusEvent): void => {
+  #onRootFocusOut = (event: FocusEvent) => {
     const related = event.relatedTarget;
 
     if (related instanceof Node && this.#rootElement.contains(related)) {
@@ -325,7 +325,7 @@ export default class Menu {
     this.close();
   };
 
-  #onTriggerClick = (event: MouseEvent): void => {
+  #onTriggerClick = (event: MouseEvent) => {
     event.preventDefault();
     this.#toggle(
       !this.#isSubmenu
@@ -334,7 +334,7 @@ export default class Menu {
     );
   };
 
-  #onTriggerKeyDown = (event: KeyboardEvent): void => {
+  #onTriggerKeyDown = (event: KeyboardEvent) => {
     const { key } = event;
 
     if (!['Enter', ' ', ...(!this.#isSubmenu ? ['ArrowUp', 'ArrowDown'] : ['ArrowRight'])].includes(key)) {
@@ -365,7 +365,7 @@ export default class Menu {
     focusables.at(index)?.focus();
   };
 
-  #onListKeyDown = (event: KeyboardEvent): void => {
+  #onListKeyDown = (event: KeyboardEvent) => {
     const { shiftKey, key } = event;
 
     if (key === 'Tab' && ((!this.#triggerElement && shiftKey) || !shiftKey)) {
@@ -440,7 +440,7 @@ export default class Menu {
     targetFocusables.at(newIndex)?.focus();
   };
 
-  #onItemBlur = (event: FocusEvent): void => {
+  #onItemBlur = (event: FocusEvent) => {
     const item = event.currentTarget;
 
     if (!(item instanceof HTMLElement)) {
@@ -450,7 +450,7 @@ export default class Menu {
     item.setAttribute('tabindex', '-1');
   };
 
-  #onItemFocus = (event: FocusEvent): void => {
+  #onItemFocus = (event: FocusEvent) => {
     const item = event.currentTarget;
 
     if (!(item instanceof HTMLElement)) {
@@ -460,7 +460,7 @@ export default class Menu {
     item.setAttribute('tabindex', '0');
   };
 
-  #onItemPointerEnter = (event: PointerEvent): void => {
+  #onItemPointerEnter = (event: PointerEvent) => {
     this.#clearSubmenuTimer();
     const item = event.currentTarget;
 
@@ -468,7 +468,7 @@ export default class Menu {
       return;
     }
 
-    this.#submenuTimer = setTimeout((): void => {
+    this.#submenuTimer = setTimeout(() => {
       this.#submenus.forEach((submenu) => {
         submenu.#toggle(submenu.#triggerElement === item);
       });
@@ -478,11 +478,11 @@ export default class Menu {
     }, this.#settings.delay);
   };
 
-  #onItemPointerLeave = (): void => {
+  #onItemPointerLeave = () => {
     this.#clearSubmenuTimer();
   };
 
-  #onCheckboxItemClick = (event: MouseEvent): void => {
+  #onCheckboxItemClick = (event: MouseEvent) => {
     const item = event.currentTarget;
 
     if (!(item instanceof HTMLElement)) {
@@ -492,7 +492,7 @@ export default class Menu {
     item.setAttribute('aria-checked', String(item.getAttribute('aria-checked') === 'false'));
   };
 
-  #onRadioItemClick = (event: MouseEvent): void => {
+  #onRadioItemClick = (event: MouseEvent) => {
     const item = event.currentTarget;
 
     if (!(item instanceof HTMLElement)) {
@@ -516,7 +516,7 @@ export default class Menu {
     });
   };
 
-  #toggle(isOpen: boolean): void {
+  #toggle(isOpen: boolean) {
     if (String(isOpen) === this.#triggerElement?.getAttribute('aria-expanded')) {
       return;
     }
@@ -621,11 +621,11 @@ export default class Menu {
     return active instanceof HTMLElement ? active : null;
   }
 
-  #isFocusable(element: HTMLElement): boolean {
+  #isFocusable(element: HTMLElement) {
     return element.getAttribute('aria-disabled') !== 'true' && !element.hasAttribute('disabled');
   }
 
-  #resetTabIndex(isForce = false): void {
+  #resetTabIndex(isForce = false) {
     if (this.#triggerElement || isForce) {
       this.#itemElements.forEach((item) => {
         item.setAttribute('tabindex', '-1');
@@ -644,12 +644,12 @@ export default class Menu {
     }
   }
 
-  #updatePopover(): void {
+  #updatePopover() {
     if (!this.#triggerElement) {
       return;
     }
 
-    const compute = (): void => {
+    const compute = () => {
       if (!this.#triggerElement) {
         return;
       }
