@@ -27,13 +27,7 @@ export interface MenuPopoverOptions {
   readonly placement?: Placement;
 }
 
-type DeepRequired<T> = T extends (...args: unknown[]) => unknown
-  ? T
-  : T extends readonly unknown[]
-    ? T
-    : T extends object
-      ? { [K in keyof T]-?: DeepRequired<NonNullable<T[K]>> }
-      : NonNullable<T>;
+type DeepRequired<T> = T extends (...args: unknown[]) => unknown ? T : T extends readonly unknown[] ? T : T extends object ? { [K in keyof T]-?: DeepRequired<NonNullable<T[K]>> } : NonNullable<T>;
 
 export default class Menu {
   static #menus: Menu[] = [];
@@ -94,14 +88,8 @@ export default class Menu {
       popover: {
         ...this.#defaults.popover,
         ...(options.popover ?? {}),
-        menu: {
-          ...this.#defaults.popover.menu,
-          ...(options.popover?.menu ?? {}),
-        },
-        submenu: {
-          ...this.#defaults.popover.submenu,
-          ...(options.popover?.submenu ?? {}),
-        },
+        menu: { ...this.#defaults.popover.menu, ...(options.popover?.menu ?? {}) },
+        submenu: { ...this.#defaults.popover.submenu, ...(options.popover?.submenu ?? {}) },
       },
       selector: { ...this.#defaults.selector, ...(options.selector ?? {}) },
     };
@@ -112,9 +100,7 @@ export default class Menu {
 
     this.#isSubmenu = isSubmenu;
     const { selector } = this.#settings;
-    this.#triggerElement = this.#rootElement.querySelector<HTMLElement>(
-      selector[!this.#isSubmenu ? 'trigger' : 'item'],
-    );
+    this.#triggerElement = this.#rootElement.querySelector<HTMLElement>(selector[!this.#isSubmenu ? 'trigger' : 'item']);
     const list = this.#rootElement.querySelector<HTMLElement>(selector.list);
 
     if (!list) {
@@ -122,9 +108,7 @@ export default class Menu {
     }
 
     this.#listElement = list;
-    this.#itemElements = [
-      ...this.#listElement.querySelectorAll<HTMLElement>(`${selector.item}:not(:scope ${selector.list} *)`),
-    ];
+    this.#itemElements = [...this.#listElement.querySelectorAll<HTMLElement>(`${selector.item}:not(:scope ${selector.list} *)`)];
 
     if (this.#itemElements.length === 0) {
       throw new Error('Item elements missing.');
@@ -132,9 +116,7 @@ export default class Menu {
 
     this.#itemElements.forEach((item) => {
       const shortcuts = item.getAttribute('aria-keyshortcuts');
-      const keys = (shortcuts?.split(/\s+/) ?? [item.textContent?.trim()[0] ?? ''])
-        .filter((key) => /^\S$/i.test(key))
-        .map((key) => key.toLowerCase());
+      const keys = (shortcuts?.split(/\s+/) ?? [item.textContent?.trim()[0] ?? '']).filter((key) => /^\S$/i.test(key)).map((key) => key.toLowerCase());
 
       keys.forEach((key) => {
         const items = this.#itemElementsByFirstChar[key] ?? [];
@@ -231,10 +213,7 @@ export default class Menu {
       this.#triggerElement.setAttribute('aria-expanded', 'false');
       this.#triggerElement.setAttribute('aria-haspopup', 'true');
       this.#triggerElement.id ||= `menu-trigger-${id}`;
-      this.#triggerElement.setAttribute(
-        'tabindex',
-        this.#isFocusable(this.#triggerElement) && !this.#isSubmenu ? '0' : '-1',
-      );
+      this.#triggerElement.setAttribute('tabindex', this.#isFocusable(this.#triggerElement) && !this.#isSubmenu ? '0' : '-1');
 
       if (!this.#isFocusable(this.#triggerElement)) {
         this.#triggerElement.style.setProperty('pointer-events', 'none');
@@ -242,10 +221,7 @@ export default class Menu {
 
       this.#triggerElement.addEventListener('click', this.#onTriggerClick, { signal });
       this.#triggerElement.addEventListener('keydown', this.#onTriggerKeyDown, { signal });
-      this.#listElement.setAttribute(
-        'aria-labelledby',
-        `${this.#listElement.getAttribute('aria-labelledby') ?? ''} ${this.#triggerElement.id}`.trim(),
-      );
+      this.#listElement.setAttribute('aria-labelledby', `${this.#listElement.getAttribute('aria-labelledby') ?? ''} ${this.#triggerElement.id}`.trim());
     }
 
     this.#listElement.setAttribute('role', 'menu');
@@ -303,11 +279,7 @@ export default class Menu {
   #onRootFocusIn = (event: FocusEvent) => {
     const related = event.relatedTarget;
 
-    if (
-      related instanceof Node &&
-      this.#rootElement.contains(related) &&
-      this.#rootElement.contains(this.#getActiveElement())
-    ) {
+    if (related instanceof Node && this.#rootElement.contains(related) && this.#rootElement.contains(this.#getActiveElement())) {
       return;
     }
 
@@ -327,11 +299,7 @@ export default class Menu {
 
   #onTriggerClick = (event: MouseEvent) => {
     event.preventDefault();
-    this.#toggle(
-      !this.#isSubmenu
-        ? this.#triggerElement?.getAttribute('aria-expanded') !== 'true'
-        : event.currentTarget === this.#triggerElement,
-    );
+    this.#toggle(!this.#isSubmenu ? this.#triggerElement?.getAttribute('aria-expanded') !== 'true' : event.currentTarget === this.#triggerElement);
   };
 
   #onTriggerKeyDown = (event: KeyboardEvent) => {
@@ -372,18 +340,7 @@ export default class Menu {
       return;
     }
 
-    if (
-      ![
-        'Enter',
-        'Escape',
-        ' ',
-        'End',
-        'Home',
-        ...(this.#isSubmenu ? ['ArrowLeft'] : []),
-        'ArrowUp',
-        'ArrowDown',
-      ].includes(key)
-    ) {
+    if (!['Enter', 'Escape', ' ', 'End', 'Home', ...(this.#isSubmenu ? ['ArrowLeft'] : []), 'ArrowUp', 'ArrowDown'].includes(key)) {
       const char = /^\S$/i.test(key);
 
       if (!char || !this.#itemElementsByFirstChar[key.toLowerCase()]?.some(this.#isFocusable)) {
@@ -566,10 +523,7 @@ export default class Menu {
 
     const opacity = getComputedStyle(this.#listElement).getPropertyValue('opacity');
     this.#animation?.cancel();
-    this.#animation = this.#listElement.animate(
-      { opacity: isOpen ? [opacity, '1'] : [opacity, '0'] },
-      { duration: this.#settings.animation.duration, easing: 'ease' },
-    );
+    this.#animation = this.#listElement.animate({ opacity: isOpen ? [opacity, '1'] : [opacity, '0'] }, { duration: this.#settings.animation.duration, easing: 'ease' });
 
     const cleanupAnimation = (): void => {
       this.#animation = null;
@@ -655,85 +609,69 @@ export default class Menu {
         return;
       }
 
-      computePosition(
-        this.#triggerElement,
-        this.#listElement,
-        this.#settings.popover[!this.#isSubmenu ? 'menu' : 'submenu'],
-      ).then(
-        ({
-          x: listX,
-          y: listY,
-          placement,
-          middlewareData,
-        }: {
-          x: number;
-          y: number;
-          placement: Placement;
-          middlewareData: MiddlewareData;
-        }) => {
-          const { style: listStyle } = this.#listElement;
-          listStyle.setProperty('left', `${listX}px`);
-          listStyle.setProperty('top', `${listY}px`);
-          this.#listElement.setAttribute('data-menu-placement', placement);
+      computePosition(this.#triggerElement, this.#listElement, this.#settings.popover[!this.#isSubmenu ? 'menu' : 'submenu']).then(({ x: listX, y: listY, placement, middlewareData }: { x: number; y: number; placement: Placement; middlewareData: MiddlewareData }) => {
+        const { style: listStyle } = this.#listElement;
+        listStyle.setProperty('left', `${listX}px`);
+        listStyle.setProperty('top', `${listY}px`);
+        this.#listElement.setAttribute('data-menu-placement', placement);
 
-          if (this.#settings.popover.transformOrigin) {
-            const transformOrigins: Record<Placement, string> = {
-              top: '50% 100%',
-              'top-start': '0 100%',
-              'top-end': '100% 100%',
-              right: '0 50%',
-              'right-start': '0 0',
-              'right-end': '0 100%',
-              bottom: '50% 0',
-              'bottom-start': '0 0',
-              'bottom-end': '100% 0',
-              left: '100% 50%',
-              'left-start': '100% 0',
-              'left-end': '100% 100%',
-            };
-            const transformOrigin = transformOrigins[placement];
-
-            if (transformOrigin) {
-              listStyle.setProperty('transform-origin', transformOrigin);
-            }
-          }
-
-          if (!this.#arrowElement) {
-            return;
-          }
-
-          const data = middlewareData.arrow;
-
-          if (!data) {
-            return;
-          }
-
-          const { x: arrowX, y: arrowY } = data;
-          const { style: arrowStyle } = this.#arrowElement;
-          arrowStyle.setProperty('left', arrowX != null ? `${arrowX}px` : '');
-          arrowStyle.setProperty('top', arrowY != null ? `${arrowY - this.#arrowElement.offsetHeight / 2}px` : '');
-          const side = placement.split('-')[0];
-
-          if (!side) {
-            return;
-          }
-
-          const styles: Record<string, { position: string; rotate: string }> = {
-            top: { position: 'bottom', rotate: '225deg' },
-            right: { position: 'left', rotate: '315deg' },
-            bottom: { position: 'top', rotate: '45deg' },
-            left: { position: 'right', rotate: '135deg' },
+        if (this.#settings.popover.transformOrigin) {
+          const transformOrigins: Record<Placement, string> = {
+            top: '50% 100%',
+            'top-start': '0 100%',
+            'top-end': '100% 100%',
+            right: '0 50%',
+            'right-start': '0 0',
+            'right-end': '0 100%',
+            bottom: '50% 0',
+            'bottom-start': '0 0',
+            'bottom-end': '100% 0',
+            left: '100% 50%',
+            'left-start': '100% 0',
+            'left-end': '100% 100%',
           };
-          const style = styles[side];
+          const transformOrigin = transformOrigins[placement];
 
-          if (!style) {
-            return;
+          if (transformOrigin) {
+            listStyle.setProperty('transform-origin', transformOrigin);
           }
+        }
 
-          arrowStyle.setProperty(style.position, `${this.#arrowElement.offsetWidth / -2}px`);
-          arrowStyle.setProperty('rotate', style.rotate);
-        },
-      );
+        if (!this.#arrowElement) {
+          return;
+        }
+
+        const data = middlewareData.arrow;
+
+        if (!data) {
+          return;
+        }
+
+        const { x: arrowX, y: arrowY } = data;
+        const { style: arrowStyle } = this.#arrowElement;
+        arrowStyle.setProperty('left', arrowX != null ? `${arrowX}px` : '');
+        arrowStyle.setProperty('top', arrowY != null ? `${arrowY - this.#arrowElement.offsetHeight / 2}px` : '');
+        const side = placement.split('-')[0];
+
+        if (!side) {
+          return;
+        }
+
+        const styles: Record<string, { position: string; rotate: string }> = {
+          top: { position: 'bottom', rotate: '225deg' },
+          right: { position: 'left', rotate: '315deg' },
+          bottom: { position: 'top', rotate: '45deg' },
+          left: { position: 'right', rotate: '135deg' },
+        };
+        const style = styles[side];
+
+        if (!style) {
+          return;
+        }
+
+        arrowStyle.setProperty(style.position, `${this.#arrowElement.offsetWidth / -2}px`);
+        arrowStyle.setProperty('rotate', style.rotate);
+      });
     };
 
     compute();
