@@ -565,7 +565,7 @@ export default class Menu {
       { duration: this.#settings.animation.duration, easing: 'ease' },
     );
 
-    const cleanupAnimation = (): void => {
+    const cleanupAnimation = () => {
       this.#animation = null;
     };
 
@@ -599,14 +599,14 @@ export default class Menu {
     );
   }
 
-  #clearSubmenuTimer(): void {
+  #clearSubmenuTimer() {
     if (this.#submenuTimer !== undefined) {
       clearTimeout(this.#submenuTimer);
       this.#submenuTimer = undefined;
     }
   }
 
-  #getActiveElement(): HTMLElement | null {
+  #getActiveElement() {
     let active = document.activeElement;
 
     while (active instanceof HTMLElement && active.shadowRoot?.activeElement) {
