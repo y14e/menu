@@ -1,5 +1,12 @@
+import {
+  arrow,
+  autoUpdate,
+  computePosition,
+  flip,
+  offset,
+  shift,
+} from 'https://cdn.jsdelivr.net/npm/@floating-ui/dom@1.7.6/+esm';
 import type { Middleware, MiddlewareData, Placement } from '@floating-ui/dom';
-import { arrow, autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 
 export interface MenuOptions {
   readonly animation?: {
