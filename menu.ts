@@ -90,7 +90,7 @@ export default class Menu {
 
   constructor(root: HTMLElement, options: MenuOptions = {}, isSubmenu = false) {
     if (!root) {
-      throw new Error('Root element missing.');
+      throw new Error('Root element missing');
     }
 
     this.#rootElement = root;
@@ -119,7 +119,7 @@ export default class Menu {
     const list = this.#rootElement.querySelector<HTMLElement>(selector.list);
 
     if (!list) {
-      throw new Error('List element missing.');
+      throw new Error('List element missing');
     }
 
     this.#listElement = list;
@@ -128,7 +128,7 @@ export default class Menu {
     ];
 
     if (this.#itemElements.length === 0) {
-      throw new Error('Item elements missing.');
+      throw new Error('Item elements missing');
     }
 
     this.#itemElements.forEach((item) => {
