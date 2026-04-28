@@ -238,6 +238,7 @@ export default class Menu {
       );
 
       if (!this.#isFocusable(this.#triggerElement)) {
+        this.#triggerElement.setAttribute('aria-disabled', 'true');
         this.#triggerElement.style.setProperty('pointer-events', 'none');
       }
 
@@ -261,6 +262,10 @@ export default class Menu {
 
       if (parent.querySelector(this.#settings.selector.list)) {
         this.#submenus.push(new Menu(parent, this.#settings, true));
+      } else if (item.hasAttribute('disabled') || item.getAttribute('tabindex') === '-1') {
+        item.setAttribute('aria-disabled', 'true');
+        item.setAttribute('data-menu-disabled', '');
+        item.style.setProperty('pointer-events', 'none');
       }
 
       if ([this.#checkboxItemElements, this.#radioItemElements].every((list) => !list.includes(item))) {
@@ -624,7 +629,7 @@ export default class Menu {
   }
 
   #isFocusable(element: HTMLElement) {
-    return element.getAttribute('aria-disabled') !== 'true' && !element.hasAttribute('disabled');
+    return !element.hasAttribute('data-menu-disabled') && !element.hasAttribute('disabled');
   }
 
   #resetTabIndex(isForce = false) {
