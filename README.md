@@ -52,6 +52,31 @@ interface MenuPopoverOptions {
 > [!NOTE]
 > `Middleware` and `Placement` are provided by [Floating UI](https://floating-ui.com/). See the Floating UI docs for details.
 
+### 📦 API
+
+#### open
+
+```ts
+menu.open();
+// => void
+```
+
+#### close
+
+```ts
+menu.open();
+// => void
+```
+
+#### destroy
+
+```ts
+menu.destroy(isForce);
+// => Promise<void>
+//
+// isForce (optional): If true, skips waiting for animations to finish.
+```
+
 ## Demo
 
 https://y14e.github.io/menu-ts/
