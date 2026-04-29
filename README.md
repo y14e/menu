@@ -49,6 +49,9 @@ interface MenuPopoverOptions {
 }
 ```
 
+> [!NOTE]
+> `Middleware` and `Placement` are provided by [Floating UI](https://floating-ui.com/). See the Floating UI docs for details.
+
 ## Demo
 
 https://y14e.github.io/menu-ts/
