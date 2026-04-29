@@ -70,7 +70,7 @@ menu.open();
 
 #### destroy
 
-Destroys the menu instance and cleans up all event listeners and submenus.
+Destroys the instance and cleans up all event listeners and submenus.
 
 ```ts
 menu.destroy(isForce);
