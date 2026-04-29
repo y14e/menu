@@ -54,21 +54,21 @@ interface MenuPopoverOptions {
 
 ## 📦 API
 
-### open
+### `open`
 
 ```ts
 menu.open();
 // => void
 ```
 
-### close
+### `close`
 
 ```ts
 menu.close();
 // => void
 ```
 
-### destroy
+### `destroy`
 
 Destroys the instance and cleans up all event listeners and submenus.
 
