@@ -24,8 +24,8 @@ interface MenuOptions {
   };
   delay?: number;                 // ms (default: 200)
   popover?: {
-    menu?: MenuPopoverOptions;    // (default: { arrow: true, middleware: [...], placement: 'bottom-start' })
-    submenu?: MenuPopoverOptions; // (default: { arrow: true, middleware: [...], placement: 'right-start' })
+    menu?: MenuPopoverOptions;
+    submenu?: MenuPopoverOptions;
     transformOrigin?: boolean;    // (default: true)
   };
   readonly selector?: {
@@ -38,10 +38,14 @@ interface MenuOptions {
   };
 }
 
+// Defaults:
+// popover.menu.placement: 'bottom-start'
+// popover.submenu.placement: 'right-start'
+
 interface MenuPopoverOptions {
   arrow?: boolean;                // (default: true)
   middleware?: Middleware[];      // (default: [flip(), offset(), shift()])
-  placement?: Placement;          // depends on menu/submenu
+  placement?: Placement;
 }
 ```
 
