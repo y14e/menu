@@ -192,7 +192,7 @@ export default class Menu {
     this.#toggle(false);
   }
 
-  async destroy(isForce = false): Promise<void> {
+  async destroy(force = false): Promise<void> {
     if (this.#isDestroyed) {
       return;
     }
@@ -210,7 +210,7 @@ export default class Menu {
       return;
     }
 
-    if (!isForce) {
+    if (!force) {
       try {
         await this.#animation.finished;
       } catch {}
