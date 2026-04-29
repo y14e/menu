@@ -64,7 +64,7 @@ menu.open();
 #### close
 
 ```ts
-menu.open();
+menu.close();
 // => void
 ```
 
