@@ -28,7 +28,7 @@ interface MenuOptions {
     submenu?: MenuPopoverOptions;
     transformOrigin?: boolean;    // (default: true)
   };
-  readonly selector?: {
+  selector?: {
     checkboxItem?: string;        // (default: '[role="menuitemcheckbox"]')
     group?: string;               // (default: '[role="group"]')
     item?: string;                // (default: '[role^="menuitem"]')
