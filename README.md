@@ -26,15 +26,15 @@ interface MenuOptions {
   popover?: {
     menu?: MenuPopoverOptions;
     submenu?: MenuPopoverOptions;
-    transformOrigin?: boolean;    // (default: true)
+    transformOrigin?: boolean;    // default: true
   };
   selector?: {
-    checkboxItem?: string;        // (default: '[role="menuitemcheckbox"]')
-    group?: string;               // (default: '[role="group"]')
-    item?: string;                // (default: '[role^="menuitem"]')
-    list?: string;                // (default: '[role="menu"]')
-    radioItem?: string;           // (default: '[role="menuitemradio"]')
-    trigger?: string;             // (default: '[data-menu-trigger]')
+    checkboxItem?: string;        // default: '[role="menuitemcheckbox"]'
+    group?: string;               // default: '[role="group"]'
+    item?: string;                // default: '[role^="menuitem"]'
+    list?: string;                // default: '[role="menu"]'
+    radioItem?: string;           // default: '[role="menuitemradio"]'
+    trigger?: string;             // default: '[data-menu-trigger]'
   };
 }
 
@@ -43,8 +43,8 @@ interface MenuOptions {
 // popover.submenu.placement: 'right-start'
 
 interface MenuPopoverOptions {
-  arrow?: boolean;                // (default: true)
-  middleware?: Middleware[];      // (default: [flip(), offset(), shift()])
+  arrow?: boolean;                // default: true
+  middleware?: Middleware[];      // default: [flip(), offset(), shift()]
   placement?: Placement;
 }
 ```
