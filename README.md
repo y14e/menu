@@ -38,14 +38,10 @@ interface MenuOptions {
   };
 }
 
-// Defaults:
-// popover.menu.placement: 'bottom-start'
-// popover.submenu.placement: 'right-start'
-
 interface MenuPopoverOptions {
   arrow?: boolean;                // default: true
   middleware?: Middleware[];      // default: [flip(), offset(), shift()]
-  placement?: Placement;
+  placement?: Placement;          // default: 'bottom-start' (menu) / 'right-start' (submenu)
 }
 ```
 
