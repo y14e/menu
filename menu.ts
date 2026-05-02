@@ -89,7 +89,7 @@ export default class Menu {
   #cleanupPopover: (() => void) | null = null;
 
   constructor(root: HTMLElement, options: MenuOptions = {}, isSubmenu = false) {
-    if (!root) {
+    if (!(root instanceof HTMLElement)) {
       throw new Error('Root element missing');
     }
 
