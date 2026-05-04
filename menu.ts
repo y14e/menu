@@ -1,7 +1,7 @@
 /**
  * menu.ts
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) 2026 Yusuke Kamiyamane
@@ -96,23 +96,23 @@ export default class Menu {
   #settings: DeepRequired<MenuOptions>;
   #isSubmenu: boolean;
   #triggerElement: HTMLElement | null;
-  #listElement: HTMLElement;
-  #itemElements: HTMLElement[];
-  #itemElementsByFirstChar: Record<string, HTMLElement[]> = {};
-  #checkboxItemElements: HTMLElement[] = [];
-  #radioItemElements: HTMLElement[] = [];
-  #radioItemElementsByGroup: Map<HTMLElement, HTMLElement[]> = new Map();
-  #arrowElement: HTMLElement | null;
-  #controller = new AbortController();
+  #listElement: HTMLElement | null;
+  #itemElements!: HTMLElement[] | null;
+  #itemElementsByFirstChar: Record<string, HTMLElement[]> | null = {};
+  #checkboxItemElements: HTMLElement[] | null = [];
+  #radioItemElements: HTMLElement[] | null = [];
+  #radioItemElementsByGroup: Map<HTMLElement, HTMLElement[]> | null = new Map();
+  #arrowElement!: HTMLElement | null;
+  #controller: AbortController | null = new AbortController();
   #animation: Animation | null = null;
-  #submenus: Menu[] = [];
+  #submenus: Menu[] | null = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
   #isDestroyed = false;
   #cleanupPopover: (() => void) | null = null;
 
   constructor(root: HTMLElement, options: MenuOptions = {}, isSubmenu = false) {
     if (!(root instanceof HTMLElement)) {
-      throw new Error('Root element missing');
+      throw new TypeError('Invalid root element');
     }
 
     this.#rootElement = root;
@@ -126,10 +126,14 @@ export default class Menu {
         menu: {
           ...this.#defaults.popover.menu,
           ...(options.popover?.menu ?? {}),
+          placement: (options.popover?.menu?.placement ??
+            this.#defaults.popover.menu.placement) as Placement,
         },
         submenu: {
           ...this.#defaults.popover.submenu,
           ...(options.popover?.submenu ?? {}),
+          placement: (options.popover?.submenu?.placement ??
+            this.#defaults.popover.submenu.placement) as Placement,
         },
       },
       selector: { ...this.#defaults.selector, ...(options.selector ?? {}) },
@@ -144,13 +148,15 @@ export default class Menu {
     this.#triggerElement = this.#rootElement.querySelector<HTMLElement>(
       selector[!this.#isSubmenu ? 'trigger' : 'item'],
     );
-    const list = this.#rootElement.querySelector<HTMLElement>(selector.list);
+    this.#listElement = this.#rootElement.querySelector<HTMLElement>(
+      selector.list,
+    );
 
-    if (!list) {
-      throw new Error('List element missing');
+    if (!this.#listElement) {
+      console.warn('Missing list element');
+      return;
     }
 
-    this.#listElement = list;
     this.#itemElements = [
       ...this.#listElement.querySelectorAll<HTMLElement>(
         `${selector.item}:not(:scope ${selector.list} *)`,
@@ -158,7 +164,8 @@ export default class Menu {
     ];
 
     if (this.#itemElements.length === 0) {
-      throw new Error('Item elements missing');
+      console.warn('Missing item elements');
+      return;
     }
 
     this.#itemElements.forEach((item) => {
@@ -170,6 +177,10 @@ export default class Menu {
         .map((key) => key.toLowerCase());
 
       keys.forEach((key) => {
+        if (!this.#itemElementsByFirstChar) {
+          return;
+        }
+
         const items = this.#itemElementsByFirstChar[key] ?? [];
         items.push(item);
         this.#itemElementsByFirstChar[key] = items;
@@ -184,17 +195,21 @@ export default class Menu {
       const role = item.getAttribute('role');
 
       if (role === 'menuitemcheckbox') {
-        this.#checkboxItemElements.push(item);
+        this.#checkboxItemElements?.push(item);
       } else if (role === 'menuitemradio') {
-        this.#radioItemElements.push(item);
+        this.#radioItemElements?.push(item);
       }
     });
 
-    this.#radioItemElements.forEach((item) => {
+    this.#radioItemElements?.forEach((item) => {
       let group = item.closest<HTMLElement>(selector.group);
 
       if (!group || !this.#rootElement.contains(group)) {
         group = this.#rootElement;
+      }
+
+      if (!this.#radioItemElementsByGroup) {
+        return;
       }
 
       const items = this.#radioItemElementsByGroup.get(group) ?? [];
@@ -231,13 +246,16 @@ export default class Menu {
     }
 
     this.#isDestroyed = true;
-    this.#controller.abort();
+    this.#controller?.abort();
+    this.#controller = null;
     this.#cleanupPopover?.();
     this.#cleanupPopover = null;
     this.#clearSubmenuTimer();
     Menu.#menus = Menu.#menus.filter((menu) => menu !== this);
     this.#rootElement.removeAttribute('data-menu-initialized');
-    await Promise.all(this.#submenus.map((submenu) => submenu.destroy()));
+    await Promise.all(
+      (this.#submenus as Menu[]).map((submenu) => submenu.destroy()),
+    );
 
     if (!this.#animation) {
       return;
@@ -250,10 +268,18 @@ export default class Menu {
     }
 
     this.#animation.cancel();
+    this.#triggerElement = null;
+    this.#listElement = null;
+    this.#itemElements = null;
+    this.#itemElementsByFirstChar = null;
+    this.#checkboxItemElements = null;
+    this.#radioItemElements = null;
+    this.#radioItemElementsByGroup = null;
+    this.#arrowElement = null;
   }
 
   #initialize() {
-    const { signal } = this.#controller;
+    const { signal } = this.#controller as AbortController;
     document.addEventListener('pointerdown', this.#onOutsidePointerDown, {
       signal,
     });
@@ -263,6 +289,10 @@ export default class Menu {
     this.#rootElement.addEventListener('focusout', this.#onRootFocusOut, {
       signal,
     });
+
+    if (!this.#listElement) {
+      return;
+    }
 
     if (this.#triggerElement) {
       const id = Math.random().toString(36).slice(-8);
@@ -300,15 +330,11 @@ export default class Menu {
       signal,
     });
 
-    this.#itemElements.forEach((item) => {
-      const parent = item.parentElement;
-
-      if (!(parent instanceof HTMLElement)) {
-        return;
-      }
+    this.#itemElements?.forEach((item) => {
+      const parent = item.parentElement as HTMLElement;
 
       if (parent.querySelector(this.#settings.selector.list)) {
-        this.#submenus.push(new Menu(parent, this.#settings, true));
+        this.#submenus?.push(new Menu(parent, this.#settings, true));
       } else if (
         item.hasAttribute('disabled') ||
         item.getAttribute('tabindex') === '-1'
@@ -320,7 +346,7 @@ export default class Menu {
 
       if (
         [this.#checkboxItemElements, this.#radioItemElements].every(
-          (list) => !list.includes(item),
+          (list) => !list?.includes(item),
         )
       ) {
         item.setAttribute('role', 'menuitem');
@@ -336,12 +362,12 @@ export default class Menu {
       });
     });
 
-    this.#checkboxItemElements.forEach((item) => {
+    this.#checkboxItemElements?.forEach((item) => {
       item.setAttribute('role', 'menuitemcheckbox');
       item.addEventListener('click', this.#onCheckboxItemClick, { signal });
     });
 
-    this.#radioItemElements.forEach((item) => {
+    this.#radioItemElements?.forEach((item) => {
       item.setAttribute('role', 'menuitemradio');
       item.addEventListener('click', this.#onRadioItemClick, { signal });
     });
@@ -368,11 +394,8 @@ export default class Menu {
   };
 
   #onRootFocusIn = (event: FocusEvent) => {
-    const related = event.relatedTarget;
-
     if (
-      related instanceof Node &&
-      this.#rootElement.contains(related) &&
+      this.#rootElement.contains(event.relatedTarget as Node) &&
       this.#rootElement.contains(this.#getActiveElement())
     ) {
       return;
@@ -382,9 +405,7 @@ export default class Menu {
   };
 
   #onRootFocusOut = (event: FocusEvent) => {
-    const related = event.relatedTarget;
-
-    if (related instanceof Node && this.#rootElement.contains(related)) {
+    if (this.#rootElement.contains(event.relatedTarget as Node)) {
       return;
     }
 
@@ -417,6 +438,11 @@ export default class Menu {
     event.preventDefault();
     event.stopPropagation();
     this.open();
+
+    if (!this.#itemElements) {
+      return;
+    }
+
     const focusables = this.#itemElements.filter(this.#isFocusable);
     let index = 0;
 
@@ -461,7 +487,7 @@ export default class Menu {
 
       if (
         !char ||
-        !this.#itemElementsByFirstChar[key.toLowerCase()]?.some(
+        !this.#itemElementsByFirstChar?.[key.toLowerCase()]?.some(
           this.#isFocusable,
         )
       ) {
@@ -475,13 +501,13 @@ export default class Menu {
 
     event.preventDefault();
     event.stopPropagation();
-    const focusables = this.#itemElements.filter(this.#isFocusable);
-    const active = this.#getActiveElement();
 
-    if (!active) {
+    if (!this.#itemElements) {
       return;
     }
 
+    const focusables = this.#itemElements.filter(this.#isFocusable);
+    const active = this.#getActiveElement() as HTMLElement;
     const currentIndex = focusables.indexOf(active);
     let newIndex = currentIndex;
     let targetFocusables = focusables;
@@ -510,7 +536,7 @@ export default class Menu {
         break;
       default: {
         targetFocusables =
-          this.#itemElementsByFirstChar[key.toLowerCase()]?.filter(
+          this.#itemElementsByFirstChar?.[key.toLowerCase()]?.filter(
             this.#isFocusable,
           ) ?? [];
         const foundIndex = targetFocusables.findIndex(
@@ -524,35 +550,19 @@ export default class Menu {
   };
 
   #onItemBlur = (event: FocusEvent) => {
-    const item = event.currentTarget;
-
-    if (!(item instanceof HTMLElement)) {
-      return;
-    }
-
-    item.setAttribute('tabindex', '-1');
+    (event.currentTarget as HTMLElement).setAttribute('tabindex', '-1');
   };
 
   #onItemFocus = (event: FocusEvent) => {
-    const item = event.currentTarget;
-
-    if (!(item instanceof HTMLElement)) {
-      return;
-    }
-
-    item.setAttribute('tabindex', '0');
+    (event.currentTarget as HTMLElement).setAttribute('tabindex', '0');
   };
 
   #onItemPointerEnter = (event: PointerEvent) => {
     this.#clearSubmenuTimer();
-    const item = event.currentTarget;
-
-    if (!(item instanceof HTMLElement)) {
-      return;
-    }
+    const item = event.currentTarget as HTMLElement;
 
     this.#submenuTimer = setTimeout(() => {
-      this.#submenus.forEach((submenu) => {
+      this.#submenus?.forEach((submenu) => {
         submenu.#toggle(submenu.#triggerElement === item);
       });
 
@@ -566,12 +576,7 @@ export default class Menu {
   };
 
   #onCheckboxItemClick = (event: MouseEvent) => {
-    const item = event.currentTarget;
-
-    if (!(item instanceof HTMLElement)) {
-      return;
-    }
-
+    const item = event.currentTarget as HTMLElement;
     item.setAttribute(
       'aria-checked',
       String(item.getAttribute('aria-checked') === 'false'),
@@ -579,33 +584,18 @@ export default class Menu {
   };
 
   #onRadioItemClick = (event: MouseEvent) => {
-    const item = event.currentTarget;
+    const item = event.currentTarget as HTMLElement;
+    const group = (item.closest(this.#settings.selector.group) ??
+      this.#rootElement) as HTMLElement;
 
-    if (!(item instanceof HTMLElement)) {
-      return;
-    }
-
-    const group =
-      item.closest(this.#settings.selector.group) ?? this.#rootElement;
-
-    if (!(group instanceof HTMLElement)) {
-      return;
-    }
-
-    const items = this.#radioItemElementsByGroup.get(group);
-
-    if (!items) {
-      return;
-    }
-
-    items.forEach((i) => {
+    this.#radioItemElementsByGroup?.get(group)?.forEach((i) => {
       i.setAttribute('aria-checked', String(i === item));
     });
   };
 
   #toggle(isOpen: boolean) {
     if (
-      String(isOpen) === this.#triggerElement?.getAttribute('aria-expanded')
+      this.#triggerElement?.getAttribute('aria-expanded') === String(isOpen)
     ) {
       return;
     }
@@ -623,7 +613,7 @@ export default class Menu {
           menu.close();
         });
 
-      const { style } = this.#listElement;
+      const { style } = this.#listElement as HTMLElement;
       style.setProperty('display', 'block');
       style.setProperty('opacity', '0');
 
@@ -631,11 +621,11 @@ export default class Menu {
         this.#updatePopover();
       }
 
-      this.#itemElements.find(this.#isFocusable)?.focus();
+      this.#itemElements?.find(this.#isFocusable)?.focus();
     } else {
       this.#clearSubmenuTimer();
 
-      this.#submenus.forEach((submenu) => {
+      this.#submenus?.forEach((submenu) => {
         submenu.close();
       });
 
@@ -656,11 +646,11 @@ export default class Menu {
       this.#cleanupPopover = null;
     }
 
-    const opacity = getComputedStyle(this.#listElement).getPropertyValue(
-      'opacity',
-    );
+    const opacity = getComputedStyle(
+      this.#listElement as HTMLElement,
+    ).getPropertyValue('opacity');
     this.#animation?.cancel();
-    this.#animation = this.#listElement.animate(
+    this.#animation = (this.#listElement as HTMLElement).animate(
       { opacity: isOpen ? [opacity, '1'] : [opacity, '0'] },
       { duration: this.#settings.animation.duration, easing: 'ease' },
     );
@@ -669,7 +659,7 @@ export default class Menu {
       this.#animation = null;
     };
 
-    const { signal } = this.#controller;
+    const { signal } = this.#controller as AbortController;
     this.#animation.addEventListener('cancel', cleanupAnimation, {
       once: true,
       signal,
@@ -679,10 +669,10 @@ export default class Menu {
       'finish',
       () => {
         cleanupAnimation();
-        const { style: listStyle } = this.#listElement;
+        const { style: listStyle } = this.#listElement as HTMLElement;
 
         if (!isOpen) {
-          this.#listElement.removeAttribute('data-menu-placement');
+          this.#listElement?.removeAttribute('data-menu-placement');
           listStyle.setProperty('display', 'none');
           listStyle.removeProperty('left');
           listStyle.removeProperty('top');
@@ -728,13 +718,13 @@ export default class Menu {
 
   #resetTabIndex(isForce = false) {
     if (this.#triggerElement || isForce) {
-      this.#itemElements.forEach((item) => {
+      this.#itemElements?.forEach((item) => {
         item.setAttribute('tabindex', '-1');
       });
     } else {
       let isFound = false;
 
-      this.#itemElements.forEach((item) => {
+      this.#itemElements?.forEach((item) => {
         if (!isFound && this.#isFocusable(item)) {
           isFound = true;
           item.setAttribute('tabindex', '0');
@@ -751,13 +741,9 @@ export default class Menu {
     }
 
     const compute = () => {
-      if (!this.#triggerElement) {
-        return;
-      }
-
       computePosition(
-        this.#triggerElement,
-        this.#listElement,
+        this.#triggerElement as HTMLElement,
+        this.#listElement as HTMLElement,
         this.#settings.popover[!this.#isSubmenu ? 'menu' : 'submenu'],
       ).then(
         ({
@@ -771,10 +757,10 @@ export default class Menu {
           placement: Placement;
           middlewareData: MiddlewareData;
         }) => {
-          const { style: listStyle } = this.#listElement;
+          const { style: listStyle } = this.#listElement as HTMLElement;
           listStyle.setProperty('left', `${listX}px`);
           listStyle.setProperty('top', `${listY}px`);
-          this.#listElement.setAttribute('data-menu-placement', placement);
+          this.#listElement?.setAttribute('data-menu-placement', placement);
 
           if (this.#settings.popover.transformOrigin) {
             const transformOrigins: Record<Placement, string> = {
@@ -791,23 +777,17 @@ export default class Menu {
               'left-start': '100% 0',
               'left-end': '100% 100%',
             };
-            const transformOrigin = transformOrigins[placement];
-
-            if (transformOrigin) {
-              listStyle.setProperty('transform-origin', transformOrigin);
-            }
+            listStyle.setProperty(
+              'transform-origin',
+              transformOrigins[placement] as string,
+            );
           }
 
           if (!this.#arrowElement) {
             return;
           }
 
-          const data = middlewareData.arrow;
-
-          if (!data) {
-            return;
-          }
-
+          const data = middlewareData.arrow as { x: number; y: number };
           const { x: arrowX, y: arrowY } = data;
           const { style: arrowStyle } = this.#arrowElement;
           arrowStyle.setProperty('left', arrowX != null ? `${arrowX}px` : '');
@@ -818,23 +798,13 @@ export default class Menu {
               : '',
           );
           const side = placement.split('-')[0];
-
-          if (!side) {
-            return;
-          }
-
           const styles: Record<string, { position: string; rotate: string }> = {
             top: { position: 'bottom', rotate: '225deg' },
             right: { position: 'left', rotate: '315deg' },
             bottom: { position: 'top', rotate: '45deg' },
             left: { position: 'right', rotate: '135deg' },
           };
-          const style = styles[side];
-
-          if (!style) {
-            return;
-          }
-
+          const style = styles[side] as { position: string; rotate: string };
           arrowStyle.setProperty(
             style.position,
             `${this.#arrowElement.offsetWidth / -2}px`,
