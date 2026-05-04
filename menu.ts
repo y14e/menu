@@ -178,7 +178,7 @@ export default class Menu {
 
       keys.forEach((key) => {
         if (!this.#itemElementsByFirstChar) {
-          return;
+          throw new Error('Unreachable');
         }
 
         const items = this.#itemElementsByFirstChar[key] ?? [];
@@ -209,7 +209,7 @@ export default class Menu {
       }
 
       if (!this.#radioItemElementsByGroup) {
-        return;
+        throw new Error('Unreachable');
       }
 
       const items = this.#radioItemElementsByGroup.get(group) ?? [];
@@ -258,7 +258,7 @@ export default class Menu {
     );
 
     if (!this.#animation) {
-      return;
+      throw new Error('Unreachable');
     }
 
     if (!force) {
@@ -291,7 +291,7 @@ export default class Menu {
     });
 
     if (!this.#listElement) {
-      return;
+      throw new Error('Unreachable');
     }
 
     if (this.#triggerElement) {
@@ -440,7 +440,7 @@ export default class Menu {
     this.open();
 
     if (!this.#itemElements) {
-      return;
+      throw new Error('Unreachable');
     }
 
     const focusables = this.#itemElements.filter(this.#isFocusable);
@@ -503,7 +503,7 @@ export default class Menu {
     event.stopPropagation();
 
     if (!this.#itemElements) {
-      return;
+      throw new Error('Unreachable');
     }
 
     const focusables = this.#itemElements.filter(this.#isFocusable);
@@ -736,10 +736,6 @@ export default class Menu {
   }
 
   #updatePopover() {
-    if (!this.#triggerElement) {
-      return;
-    }
-
     const compute = () => {
       computePosition(
         this.#triggerElement as HTMLElement,
