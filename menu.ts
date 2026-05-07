@@ -1,7 +1,7 @@
 /**
  * menu.ts
  *
- * @version 1.0.5
+ * @version 1.0.6
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -303,12 +303,10 @@ export default class Menu {
       this.#triggerElement.id ||= `menu-trigger-${id}`;
       this.#triggerElement.setAttribute(
         'tabindex',
-        this.#isFocusable(this.#triggerElement) && !this.#isSubmenu
-          ? '0'
-          : '-1',
+        isFocusable(this.#triggerElement) && !this.#isSubmenu ? '0' : '-1',
       );
 
-      if (!this.#isFocusable(this.#triggerElement)) {
+      if (!isFocusable(this.#triggerElement)) {
         this.#triggerElement.setAttribute('aria-disabled', 'true');
         this.#triggerElement.style.setProperty('pointer-events', 'none');
       }
@@ -332,12 +330,13 @@ export default class Menu {
 
     this.#itemElements?.forEach((item) => {
       const parent = item.parentElement as HTMLElement;
+      const index = item.getAttribute('tabindex');
 
       if (parent.querySelector(this.#settings.selector.list)) {
         this.#submenus?.push(new Menu(parent, this.#settings, true));
       } else if (
         item.hasAttribute('disabled') ||
-        item.getAttribute('tabindex') === '-1'
+        (index && Number(index) < 0)
       ) {
         item.setAttribute('aria-disabled', 'true');
         item.setAttribute('data-menu-disabled', '');
@@ -396,7 +395,7 @@ export default class Menu {
   #onRootFocusIn = (event: FocusEvent) => {
     if (
       this.#rootElement.contains(event.relatedTarget as Node) &&
-      this.#rootElement.contains(this.#getActiveElement())
+      this.#rootElement.contains(getActiveElement())
     ) {
       return;
     }
@@ -443,7 +442,7 @@ export default class Menu {
       throw new Error('Unreachable');
     }
 
-    const focusables = this.#itemElements.filter(this.#isFocusable);
+    const focusables = this.#itemElements.filter(isFocusable);
     let index = 0;
 
     switch (key) {
@@ -487,9 +486,7 @@ export default class Menu {
 
       if (
         !isChar ||
-        !this.#itemElementsByFirstChar?.[key.toLowerCase()]?.some(
-          this.#isFocusable,
-        )
+        !this.#itemElementsByFirstChar?.[key.toLowerCase()]?.some(isFocusable)
       ) {
         if (isChar) {
           event.stopPropagation();
@@ -506,8 +503,8 @@ export default class Menu {
       throw new Error('Unreachable');
     }
 
-    const focusables = this.#itemElements.filter(this.#isFocusable);
-    const active = this.#getActiveElement() as HTMLElement;
+    const focusables = this.#itemElements.filter(isFocusable);
+    const active = getActiveElement() as HTMLElement;
     const currentIndex = focusables.indexOf(active);
     let newIndex = currentIndex;
     let targetFocusables = focusables;
@@ -537,7 +534,7 @@ export default class Menu {
       default: {
         targetFocusables =
           this.#itemElementsByFirstChar?.[key.toLowerCase()]?.filter(
-            this.#isFocusable,
+            isFocusable,
           ) ?? [];
         const foundIndex = targetFocusables.findIndex(
           (focusable) => focusables.indexOf(focusable) > currentIndex,
@@ -621,7 +618,7 @@ export default class Menu {
         this.#updatePopover();
       }
 
-      this.#itemElements?.find(this.#isFocusable)?.focus();
+      this.#itemElements?.find(isFocusable)?.focus();
     } else {
       this.#clearSubmenuTimer();
 
@@ -631,7 +628,7 @@ export default class Menu {
 
       if (
         this.#triggerElement &&
-        this.#rootElement.contains(this.#getActiveElement())
+        this.#rootElement.contains(getActiveElement())
       ) {
         this.#triggerElement.focus();
       }
@@ -700,23 +697,6 @@ export default class Menu {
     }
   }
 
-  #getActiveElement() {
-    let current = document.activeElement;
-
-    while (current?.shadowRoot?.activeElement) {
-      current = current.shadowRoot.activeElement;
-    }
-
-    return current;
-  }
-
-  #isFocusable(element: HTMLElement) {
-    return (
-      !element.hasAttribute('data-menu-disabled') &&
-      !element.hasAttribute('disabled')
-    );
-  }
-
   #resetTabIndex(isForce = false) {
     if (this.#triggerElement || isForce) {
       this.#itemElements?.forEach((item) => {
@@ -726,7 +706,7 @@ export default class Menu {
       let isFound = false;
 
       this.#itemElements?.forEach((item) => {
-        if (!isFound && this.#isFocusable(item)) {
+        if (!isFound && isFocusable(item)) {
           isFound = true;
           item.setAttribute('tabindex', '0');
         } else {
@@ -822,4 +802,25 @@ export default class Menu {
       );
     }
   }
+}
+
+// -----------------------------------------------------------------------------
+// Utils
+// -----------------------------------------------------------------------------
+
+function getActiveElement() {
+  let current = document.activeElement;
+
+  while (current?.shadowRoot?.activeElement) {
+    current = current.shadowRoot.activeElement;
+  }
+
+  return current;
+}
+
+function isFocusable(element: HTMLElement) {
+  return (
+    !element.hasAttribute('data-menu-disabled') &&
+    !element.hasAttribute('disabled')
+  );
 }
