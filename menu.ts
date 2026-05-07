@@ -126,14 +126,16 @@ export default class Menu {
         menu: {
           ...this.#defaults.popover.menu,
           ...(options.popover?.menu ?? {}),
-          placement: (options.popover?.menu?.placement ??
-            this.#defaults.popover.menu.placement) as Placement,
+          placement:
+            options.popover?.menu?.placement ??
+            (this.#defaults.popover.menu.placement as Placement),
         },
         submenu: {
           ...this.#defaults.popover.submenu,
           ...(options.popover?.submenu ?? {}),
-          placement: (options.popover?.submenu?.placement ??
-            this.#defaults.popover.submenu.placement) as Placement,
+          placement:
+            options.popover?.submenu?.placement ??
+            (this.#defaults.popover.submenu.placement as Placement),
         },
       },
       selector: { ...this.#defaults.selector, ...(options.selector ?? {}) },
@@ -253,9 +255,10 @@ export default class Menu {
     this.#clearSubmenuTimer();
     Menu.#menus = Menu.#menus.filter((menu) => menu !== this);
     this.#rootElement.removeAttribute('data-menu-initialized');
-    await Promise.all(
-      (this.#submenus as Menu[]).map((submenu) => submenu.destroy()),
-    );
+
+    if (this.#submenus) {
+      await Promise.all(this.#submenus.map((submenu) => submenu.destroy()));
+    }
 
     if (!this.#animation) {
       throw new Error('Unreachable');
@@ -279,7 +282,11 @@ export default class Menu {
   }
 
   #initialize() {
-    const { signal } = this.#controller as AbortController;
+    if (!this.#controller) {
+      throw new Error('Unreachable');
+    }
+
+    const { signal } = this.#controller;
     document.addEventListener('pointerdown', this.#onOutsidePointerDown, {
       signal,
     });
@@ -329,10 +336,10 @@ export default class Menu {
     });
 
     this.#itemElements?.forEach((item) => {
-      const parent = item.parentElement as HTMLElement;
+      const parent = item.parentElement;
       const index = item.getAttribute('tabindex');
 
-      if (parent.querySelector(this.#settings.selector.list)) {
+      if (parent?.querySelector(this.#settings.selector.list)) {
         this.#submenus?.push(new Menu(parent, this.#settings, true));
       } else if (
         item.hasAttribute('disabled') ||
@@ -393,8 +400,11 @@ export default class Menu {
   };
 
   #onRootFocusIn = (event: FocusEvent) => {
+    const target = event.currentTarget;
+
     if (
-      this.#rootElement.contains(event.relatedTarget as Node) &&
+      target instanceof HTMLElement &&
+      this.#rootElement.contains(target) &&
       this.#rootElement.contains(getActiveElement())
     ) {
       return;
@@ -404,7 +414,9 @@ export default class Menu {
   };
 
   #onRootFocusOut = (event: FocusEvent) => {
-    if (this.#rootElement.contains(event.relatedTarget as Node)) {
+    const target = event.relatedTarget;
+
+    if (target instanceof HTMLElement && this.#rootElement.contains(target)) {
       return;
     }
 
@@ -504,7 +516,12 @@ export default class Menu {
     }
 
     const focusables = this.#itemElements.filter(isFocusable);
-    const active = getActiveElement() as HTMLElement;
+    const active = getActiveElement();
+
+    if (!(active instanceof HTMLElement)) {
+      throw new Error('Unreachable');
+    }
+
     const currentIndex = focusables.indexOf(active);
     let newIndex = currentIndex;
     let targetFocusables = focusables;
@@ -547,16 +564,34 @@ export default class Menu {
   };
 
   #onItemBlur = (event: FocusEvent) => {
-    (event.currentTarget as HTMLElement).setAttribute('tabindex', '-1');
+    const target = event.currentTarget;
+
+    if (!(target instanceof HTMLElement)) {
+      throw new Error('Unreachable');
+    }
+
+    target.setAttribute('tabindex', '-1');
   };
 
   #onItemFocus = (event: FocusEvent) => {
-    (event.currentTarget as HTMLElement).setAttribute('tabindex', '0');
+    const target = event.currentTarget;
+
+    if (!(target instanceof HTMLElement)) {
+      throw new Error('Unreachable');
+    }
+
+    target.setAttribute('tabindex', '0');
   };
 
   #onItemPointerEnter = (event: PointerEvent) => {
     this.#clearSubmenuTimer();
-    const item = event.currentTarget as HTMLElement;
+    const target = event.currentTarget;
+
+    if (!(target instanceof HTMLElement)) {
+      throw new Error('Unreachable');
+    }
+
+    const item = target;
 
     this.#submenuTimer = setTimeout(() => {
       this.#submenus?.forEach((submenu) => {
@@ -573,7 +608,12 @@ export default class Menu {
   };
 
   #onCheckboxItemClick = (event: MouseEvent) => {
-    const item = event.currentTarget as HTMLElement;
+    const item = event.currentTarget;
+
+    if (!(item instanceof HTMLElement)) {
+      throw new Error('Unreachable');
+    }
+
     item.setAttribute(
       'aria-checked',
       String(item.getAttribute('aria-checked') === 'false'),
@@ -581,9 +621,14 @@ export default class Menu {
   };
 
   #onRadioItemClick = (event: MouseEvent) => {
-    const item = event.currentTarget as HTMLElement;
-    const group = (item.closest(this.#settings.selector.group) ??
-      this.#rootElement) as HTMLElement;
+    const item = event.currentTarget;
+
+    if (!(item instanceof HTMLElement)) {
+      throw new Error('Unreachable');
+    }
+
+    const group: HTMLElement =
+      item.closest(this.#settings.selector.group) ?? this.#rootElement;
 
     this.#radioItemElementsByGroup?.get(group)?.forEach((i) => {
       i.setAttribute('aria-checked', String(i === item));
@@ -610,7 +655,11 @@ export default class Menu {
           menu.close();
         });
 
-      const { style } = this.#listElement as HTMLElement;
+      if (!this.#listElement) {
+        throw new Error('Unreachable');
+      }
+
+      const { style } = this.#listElement;
       style.setProperty('display', 'block');
       style.setProperty('opacity', '0');
 
@@ -644,11 +693,15 @@ export default class Menu {
       this.#cleanupPopover = null;
     }
 
-    const opacity = getComputedStyle(
-      this.#listElement as HTMLElement,
-    ).getPropertyValue('opacity');
+    if (!this.#listElement) {
+      throw new Error('Unreachable');
+    }
+
+    const opacity = getComputedStyle(this.#listElement).getPropertyValue(
+      'opacity',
+    );
     this.#animation?.cancel();
-    this.#animation = (this.#listElement as HTMLElement).animate(
+    this.#animation = this.#listElement.animate(
       { opacity: isOpen ? [opacity, '1'] : [opacity, '0'] },
       { duration: this.#settings.animation.duration, easing: 'ease' },
     );
@@ -657,7 +710,11 @@ export default class Menu {
       this.#animation = null;
     };
 
-    const { signal } = this.#controller as AbortController;
+    if (!this.#controller) {
+      throw new Error('Unreachable');
+    }
+
+    const { signal } = this.#controller;
     this.#animation.addEventListener('cancel', cleanupAnimation, {
       once: true,
       signal,
@@ -667,7 +724,12 @@ export default class Menu {
       'finish',
       () => {
         cleanupAnimation();
-        const { style: listStyle } = this.#listElement as HTMLElement;
+
+        if (!this.#listElement) {
+          throw new Error('Unreachable');
+        }
+
+        const { style: listStyle } = this.#listElement;
 
         if (!isOpen) {
           this.#listElement?.removeAttribute('data-menu-placement');
@@ -719,8 +781,8 @@ export default class Menu {
   #updatePopover() {
     const compute = () => {
       computePosition(
-        this.#triggerElement as HTMLElement,
-        this.#listElement as HTMLElement,
+        this.#triggerElement,
+        this.#listElement,
         this.#settings.popover[!this.#isSubmenu ? 'menu' : 'submenu'],
       ).then(
         ({
@@ -734,7 +796,11 @@ export default class Menu {
           placement: Placement;
           middlewareData: MiddlewareData;
         }) => {
-          const { style: listStyle } = this.#listElement as HTMLElement;
+          if (!this.#listElement) {
+            throw new Error('Unreachable');
+          }
+
+          const { style: listStyle } = this.#listElement;
           listStyle.setProperty('left', `${listX}px`);
           listStyle.setProperty('top', `${listY}px`);
           this.#listElement?.setAttribute('data-menu-placement', placement);
@@ -754,10 +820,14 @@ export default class Menu {
               'left-start': '100% 0',
               'left-end': '100% 100%',
             };
-            listStyle.setProperty(
-              'transform-origin',
-              transformOrigins[placement] as string,
-            );
+
+            const transformOrigin = transformOrigins[placement];
+
+            if (!transformOrigin) {
+              throw new Error('Unreachable');
+            }
+
+            listStyle.setProperty('transform-origin', transformOrigin);
           }
 
           // Skip if not in arrow mode
@@ -765,7 +835,15 @@ export default class Menu {
             return;
           }
 
-          const data = middlewareData.arrow as { x: number; y: number };
+          const data = middlewareData.arrow as {
+            x: number | undefined;
+            y: number | undefined;
+          };
+
+          if (!data) {
+            throw new Error('Unreachable');
+          }
+
           const { x: arrowX, y: arrowY } = data;
           const { style: arrowStyle } = this.#arrowElement;
           arrowStyle.setProperty('left', arrowX ? `${arrowX}px` : '');
@@ -779,10 +857,12 @@ export default class Menu {
             bottom: { position: 'top', rotate: '45deg' },
             left: { position: 'right', rotate: '135deg' },
           };
-          const style = styles[placement.split('-')[0]] as {
-            position: string;
-            rotate: string;
-          };
+          const style = styles[placement.split('-')[0]];
+
+          if (!style) {
+            throw new Error('Unreachable');
+          }
+
           arrowStyle.setProperty(
             style.position,
             `${this.#arrowElement.offsetWidth / -2}px`,
