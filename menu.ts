@@ -170,7 +170,7 @@ export default class Menu {
     }
 
     this.#itemElements.forEach((item) => {
-      const shortcuts = item.getAttribute('aria-keyshortcuts');
+      const shortcuts = item.ariaKeyShortcuts;
       const keys = (
         shortcuts?.split(/\s+/) ?? [item.textContent?.trim()[0] ?? '']
       )
@@ -189,7 +189,7 @@ export default class Menu {
         item.setAttribute('aria-keyshortcuts', first);
       }
 
-      const role = item.getAttribute('role');
+      const role = item.role;
 
       if (role === 'menuitemcheckbox') {
         this.#checkboxItemElements.push(item);
@@ -406,7 +406,7 @@ export default class Menu {
     event.preventDefault();
     this.#toggle(
       !this.#isSubmenu
-        ? this.#triggerElement?.getAttribute('aria-expanded') !== 'true'
+        ? this.#triggerElement?.ariaExpanded !== 'true'
         : event.currentTarget === this.#triggerElement,
     );
   };
@@ -554,10 +554,7 @@ export default class Menu {
 
   #onCheckboxItemClick = (event: MouseEvent) => {
     const item = event.currentTarget as HTMLElement;
-    item.setAttribute(
-      'aria-checked',
-      String(item.getAttribute('aria-checked') === 'false'),
-    );
+    item.setAttribute('aria-checked', String(item.ariaChecked !== 'true'));
   };
 
   #onRadioItemClick = (event: MouseEvent) => {
@@ -571,9 +568,7 @@ export default class Menu {
   };
 
   #toggle(isOpen: boolean) {
-    if (
-      this.#triggerElement?.getAttribute('aria-expanded') === String(isOpen)
-    ) {
+    if (this.#triggerElement?.ariaExpanded === String(isOpen)) {
       return;
     }
 
