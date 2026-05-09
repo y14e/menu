@@ -319,14 +319,10 @@ export default class Menu {
 
     this.#itemElements.forEach((item) => {
       const parent = item.parentElement;
-      const index = item.getAttribute('tabindex');
 
       if (parent?.querySelector(this.#settings.selector.list)) {
         this.#submenus.push(new Menu(parent, this.#settings, true));
-      } else if (
-        item.hasAttribute('disabled') ||
-        (index && Number(index) < 0)
-      ) {
+      } else if (item.hasAttribute('disabled') || item.tabIndex < 0) {
         item.setAttribute('aria-disabled', 'true');
         item.setAttribute('data-menu-disabled', '');
         item.style.setProperty('pointer-events', 'none');
