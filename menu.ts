@@ -488,7 +488,7 @@ export default class Menu {
     event.preventDefault();
     event.stopPropagation();
     const focusables = this.#itemElements.filter(isFocusable);
-    const active = getActiveElement() as HTMLElement;
+    const active = getActiveElement();
     const currentIndex = focusables.indexOf(active);
     let newIndex = currentIndex;
     let targetFocusables = focusables;
@@ -811,7 +811,7 @@ function getActiveElement() {
     current = current.shadowRoot.activeElement;
   }
 
-  return current;
+  return current as HTMLElement;
 }
 
 function isFocusable(element: HTMLElement) {
