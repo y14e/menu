@@ -103,7 +103,7 @@ export default class Menu {
   #radioItemElements: HTMLElement[] = [];
   #radioItemElementsByGroup = new WeakMap<HTMLElement, HTMLElement[]>();
   #arrowElement!: HTMLElement | null;
-  #controller: AbortController | null = null;
+  #controller: AbortController | null = new AbortController();
   #animation: Animation | null = null;
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
@@ -264,8 +264,7 @@ export default class Menu {
   }
 
   #initialize() {
-    this.#controller = new AbortController();
-    const { signal } = this.#controller;
+    const { signal } = this.#controller ?? new AbortController();
     document.addEventListener('pointerdown', this.#onOutsidePointerDown, {
       signal,
     });
