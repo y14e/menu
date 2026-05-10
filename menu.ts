@@ -1,7 +1,7 @@
 /**
  * menu.ts
  *
- * @version 1.1.1
+ * @version 1.1.2
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -20,12 +20,7 @@ import {
   offset,
   shift,
 } from 'https://cdn.jsdelivr.net/npm/@floating-ui/dom@1.7.6/+esm';
-import type {
-  Middleware,
-  MiddlewareData,
-  Placement,
-  Side,
-} from '@floating-ui/dom';
+import type { Middleware, MiddlewareData, Placement } from '@floating-ui/dom';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -80,12 +75,12 @@ export default class Menu {
       menu: {
         arrow: true,
         middleware: [flip(), offset(), shift()],
-        placement: 'bottom-start' as Placement,
+        placement: 'bottom-start',
       },
       submenu: {
         arrow: true,
         middleware: [flip(), offset(), shift()],
-        placement: 'right-start' as Placement,
+        placement: 'right-start',
       },
       transformOrigin: true,
     },
@@ -269,7 +264,7 @@ export default class Menu {
   }
 
   #initialize() {
-    const { signal } = this.#controller as AbortController;
+    const { signal } = this.#controller ?? new AbortController();
     document.addEventListener('pointerdown', this.#onOutsidePointerDown, {
       signal,
     });
@@ -503,9 +498,14 @@ export default class Menu {
     event.stopPropagation();
     const focusables = this.#itemElements.filter(isFocusable);
     const active = getActiveElement();
+
+    if (!(active instanceof HTMLElement)) {
+      return;
+    }
+
     const currentIndex = focusables.indexOf(active);
     let newIndex = currentIndex;
-    let targetFocusables = focusables;
+    let target = focusables;
 
     switch (key) {
       case 'Tab':
@@ -530,31 +530,47 @@ export default class Menu {
         newIndex = (currentIndex + 1) % focusables.length;
         break;
       default: {
-        targetFocusables =
+        target =
           this.#itemElementsByFirstChar
             .get(key.toLowerCase())
             ?.filter(isFocusable) ?? [];
-        const foundIndex = targetFocusables.findIndex(
+        const foundIndex = target.findIndex(
           (focusable) => focusables.indexOf(focusable) > currentIndex,
         );
         newIndex = foundIndex !== -1 ? foundIndex : 0;
       }
     }
 
-    targetFocusables.at(newIndex)?.focus();
+    target.at(newIndex)?.focus();
   };
 
   #onItemBlur = (event: FocusEvent) => {
-    (event.currentTarget as HTMLElement).setAttribute('tabindex', '-1');
+    const item = event.currentTarget;
+
+    if (!(item instanceof HTMLElement)) {
+      return;
+    }
+
+    item.setAttribute('tabindex', '-1');
   };
 
   #onItemFocus = (event: FocusEvent) => {
-    (event.currentTarget as HTMLElement).setAttribute('tabindex', '0');
+    const item = event.currentTarget;
+
+    if (!(item instanceof HTMLElement)) {
+      return;
+    }
+
+    item.setAttribute('tabindex', '0');
   };
 
   #onItemPointerEnter = (event: PointerEvent) => {
     this.#clearSubmenuTimer();
-    const item = event.currentTarget as HTMLElement;
+    const item = event.currentTarget;
+
+    if (!(item instanceof HTMLElement)) {
+      return;
+    }
 
     this.#submenuTimer = setTimeout(() => {
       this.#submenus.forEach((submenu) => {
@@ -571,12 +587,22 @@ export default class Menu {
   };
 
   #onCheckboxItemClick = (event: MouseEvent) => {
-    const item = event.currentTarget as HTMLElement;
+    const item = event.currentTarget;
+
+    if (!(item instanceof HTMLElement)) {
+      return;
+    }
+
     item.setAttribute('aria-checked', String(item.ariaChecked !== 'true'));
   };
 
   #onRadioItemClick = (event: MouseEvent) => {
-    const item = event.currentTarget as HTMLElement;
+    const item = event.currentTarget;
+
+    if (!(item instanceof HTMLElement)) {
+      return;
+    }
+
     const group: HTMLElement =
       item.closest(this.#settings.selector.group) ?? this.#rootElement;
 
@@ -658,7 +684,7 @@ export default class Menu {
       this.#animation = null;
     };
 
-    const { signal } = this.#controller as AbortController;
+    const { signal } = this.#controller ?? new AbortController();
     this.#animation.addEventListener('cancel', cleanupAnimation, {
       once: true,
       signal,
@@ -782,12 +808,23 @@ export default class Menu {
             'top',
             arrowY ? `${arrowY - this.#arrowElement.offsetHeight / 2}px` : '',
           );
+          const side = placement.split('-')[0];
+
+          if (!side) {
+            return;
+          }
+
           const styles = {
             top: { position: 'bottom', rotate: '225deg' },
             right: { position: 'left', rotate: '315deg' },
             bottom: { position: 'top', rotate: '45deg' },
             left: { position: 'right', rotate: '135deg' },
-          }[placement.split('-')[0] as Side];
+          }[side];
+
+          if (!styles) {
+            return;
+          }
+
           arrowStyle.setProperty(
             styles.position,
             `${this.#arrowElement.offsetWidth / -2}px`,
@@ -820,7 +857,7 @@ function getActiveElement() {
     current = current.shadowRoot.activeElement;
   }
 
-  return current as HTMLElement;
+  return current;
 }
 
 function isFocusable(element: HTMLElement) {
