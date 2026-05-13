@@ -59,10 +59,10 @@ Menu.defaults = {
   animation: {
     duration: 0,
   },
-  popover: {
-    menu: {
-      arrow: false,
-    },
+  /* ..., */
+  selector: {
+    /* ..., */
+    trigger: '.trigger';
   },
 };
 
