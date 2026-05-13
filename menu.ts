@@ -12,6 +12,7 @@
 // Imports
 // -----------------------------------------------------------------------------
 
+import type { Middleware, MiddlewareData, Placement } from '@floating-ui/dom';
 import {
   arrow,
   autoUpdate,
@@ -19,8 +20,7 @@ import {
   flip,
   offset,
   shift,
-} from 'https://cdn.jsdelivr.net/npm/@floating-ui/dom@1.7.6/+esm';
-import type { Middleware, MiddlewareData, Placement } from '@floating-ui/dom';
+} from '@floating-ui/dom';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -745,12 +745,21 @@ export default class Menu {
   }
 
   #updatePopover() {
+    if (!this.#triggerElement) {
+      return;
+    }
+
     const compute = () => {
-      computePosition(
-        this.#triggerElement,
-        this.#listElement,
-        this.#settings.popover[!this.#isSubmenu ? 'menu' : 'submenu'],
-      ).then(
+      if (!this.#triggerElement || !this.#listElement) {
+        return;
+      }
+
+      const options =
+        this.#settings.popover[!this.#isSubmenu ? 'menu' : 'submenu'];
+      computePosition(this.#triggerElement, this.#listElement, {
+        ...options,
+        placement: options.placement as Placement,
+      }).then(
         ({
           x: listX,
           y: listY,
