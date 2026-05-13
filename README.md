@@ -48,6 +48,27 @@ interface MenuPopoverOptions {
 > [!NOTE]
 > `Middleware` and `Placement` are provided by [Floating UI](https://floating-ui.com/). See the Floating UI docs for details.
 
+### ⚙️ Customize defaults
+
+Override the global default settings applied to all menu instances. Useful for changing animation behavior or selector names across your project without repeating the same options every time.
+
+```ts
+import Menu from './menu';
+
+Menu.defaults = {
+  animation: {
+    duration: 3000,
+  },
+  popover: {
+    menu: {
+      arrow: false,
+    },
+  },
+};
+
+new Menu(root);
+```
+
 ## 📦 APIs
 
 ### `open`
