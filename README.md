@@ -57,7 +57,7 @@ import Menu from './menu';
 
 Menu.defaults = {
   animation: {
-    duration: 3000,
+    duration: 0,
   },
   popover: {
     menu: {
