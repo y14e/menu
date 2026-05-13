@@ -1,7 +1,7 @@
 /**
  * menu.ts
  *
- * @version 1.1.3
+ * @version 1.2.0
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -65,6 +65,7 @@ type DeepRequired<T> = T extends (...args: unknown[]) => unknown
 // -----------------------------------------------------------------------------
 
 export default class Menu {
+  static defaults: MenuOptions = {};
   static #menus: Menu[] = [];
 
   #rootElement: HTMLElement;
@@ -116,24 +117,8 @@ export default class Menu {
     }
 
     this.#rootElement = root;
-    this.#settings = {
-      ...this.#defaults,
-      ...options,
-      animation: { ...this.#defaults.animation, ...(options.animation ?? {}) },
-      popover: {
-        ...this.#defaults.popover,
-        ...(options.popover ?? {}),
-        menu: {
-          ...this.#defaults.popover.menu,
-          ...(options.popover?.menu ?? {}),
-        },
-        submenu: {
-          ...this.#defaults.popover.submenu,
-          ...(options.popover?.submenu ?? {}),
-        },
-      },
-      selector: { ...this.#defaults.selector, ...(options.selector ?? {}) },
-    };
+    this.#defaults = this.#mergeOptions(this.#defaults, Menu.defaults);
+    this.#settings = this.#mergeOptions(this.#defaults, options);
 
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       Object.assign(this.#settings.animation, { duration: 0 });
@@ -717,6 +702,27 @@ export default class Menu {
       clearTimeout(this.#submenuTimer);
       this.#submenuTimer = undefined;
     }
+  }
+
+  #mergeOptions(target: DeepRequired<MenuOptions>, source: MenuOptions) {
+    return {
+      ...target,
+      ...source,
+      animation: { ...target.animation, ...(source.animation ?? {}) },
+      popover: {
+        ...target.popover,
+        ...(source.popover ?? {}),
+        menu: {
+          ...target.popover?.menu,
+          ...(source.popover?.menu ?? {}),
+        },
+        submenu: {
+          ...target.popover?.submenu,
+          ...(source.popover?.submenu ?? {}),
+        },
+      },
+      selector: { ...target.selector, ...(source.selector ?? {}) },
+    };
   }
 
   #resetTabIndex(isForce = false) {
