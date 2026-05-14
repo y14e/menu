@@ -50,7 +50,7 @@ interface MenuPopoverOptions {
 
 ### ⚙️ Customize defaults
 
-Override the global default settings applied to all menu instances. Useful for changing animation behavior or selector names across your project without repeating the same options every time.
+Override the global default settings applied to all menu instances.
 
 ```ts
 import Menu from './menu';
@@ -59,9 +59,7 @@ Menu.defaults = {
   animation: {
     duration: 0,
   },
-  /* ..., */
   selector: {
-    /* ..., */
     trigger: '.trigger';
   },
 };
