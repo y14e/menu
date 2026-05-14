@@ -58,7 +58,7 @@ import Menu from './menu';
 Menu.defaults = {
   delay: 500,
   selector: {
-    trigger: '.trigger';
+    trigger: '.trigger',
   },
 };
 
