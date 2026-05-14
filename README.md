@@ -56,9 +56,7 @@ Override the global default settings applied to all menu instances.
 import Menu from './menu';
 
 Menu.defaults = {
-  animation: {
-    duration: 0,
-  },
+  delay: 500
   selector: {
     trigger: '.trigger';
   },
