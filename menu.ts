@@ -1,7 +1,7 @@
 /**
  * menu.ts
  *
- * @version 1.2.2
+ * @version 1.2.3
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -104,7 +104,7 @@ export default class Menu {
   #radioItemElements: HTMLElement[] = [];
   #radioItemElementsByGroup = new WeakMap<HTMLElement, HTMLElement[]>();
   #arrowElement!: HTMLElement | null;
-  #controller: AbortController | null = new AbortController();
+  #controller: AbortController | null = null;
   #animation: Animation | null = null;
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
@@ -240,7 +240,8 @@ export default class Menu {
   }
 
   #initialize() {
-    const { signal } = this.#controller ?? new AbortController();
+    this.#controller = new AbortController();
+    const { signal } = this.#controller;
     document.addEventListener('pointerdown', this.#onOutsidePointerDown, {
       capture: true,
       signal,
