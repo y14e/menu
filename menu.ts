@@ -12,6 +12,7 @@
 // Imports
 // -----------------------------------------------------------------------------
 
+import type { Middleware, MiddlewareData, Placement } from '@floating-ui/dom';
 import {
   arrow,
   autoUpdate,
@@ -19,9 +20,8 @@ import {
   flip,
   offset,
   shift,
-} from 'https://cdn.jsdelivr.net/npm/@floating-ui/dom@1.7.6/+esm';
-import { createPortal } from 'https://esm.sh/@y14e/portal';
-import type { Middleware, MiddlewareData, Placement } from '@floating-ui/dom';
+} from '@floating-ui/dom';
+import { createPortal } from '@y14e/portal';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -571,8 +571,8 @@ export default class Menu {
     }
 
     if (this.#triggerElement) {
-      requestAnimationFrame(() => 
-        this.#triggerElement?.setAttribute('aria-expanded', String(isOpen))
+      requestAnimationFrame(() =>
+        this.#triggerElement?.setAttribute('aria-expanded', String(isOpen)),
       );
     }
 
