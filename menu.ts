@@ -20,8 +20,8 @@ import {
   flip,
   offset,
   shift,
-} from '@floating-ui/dom';
-import { createPortal } from '@y14e/portal';
+} from 'https://cdn.jsdelivr.net/npm/@floating-ui/dom@1.7.6/+esm';
+import { createPortal } from 'https://esm.sh/@y14e/portal';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -97,6 +97,7 @@ export default class Menu {
   };
   #settings: DeepRequired<MenuOptions>;
   #isSubmenu: boolean;
+  #isPortal: boolean;
   #triggerElement: HTMLElement | null;
   #listElement: HTMLElement | null;
   #itemElements!: HTMLElement[];
@@ -113,7 +114,12 @@ export default class Menu {
   #cleanupPortal: (() => void) | null = null;
   #cleanupPopover: (() => void) | null = null;
 
-  constructor(root: HTMLElement, options: MenuOptions = {}, isSubmenu = false) {
+  constructor(
+    root: HTMLElement,
+    options: MenuOptions = {},
+    isSubmenu = false,
+    isPortal = false,
+  ) {
     if (!(root instanceof HTMLElement)) {
       throw new TypeError('Invalid root element');
     }
@@ -124,6 +130,7 @@ export default class Menu {
     matchMedia('(prefers-reduced-motion: reduce)').matches &&
       Object.assign(this.#settings.animation, { duration: 0 });
     this.#isSubmenu = isSubmenu;
+    this.#isPortal = isPortal;
     const { selector } = this.#settings;
     this.#triggerElement = this.#rootElement.querySelector<HTMLElement>(
       selector[!this.#isSubmenu ? 'trigger' : 'item'],
@@ -302,7 +309,9 @@ export default class Menu {
       const parent = item.parentElement;
 
       if (parent?.querySelector(this.#settings.selector.list)) {
-        this.#submenus.push(new Menu(parent, this.#settings, true));
+        this.#submenus.push(
+          new Menu(parent, this.#settings, true, !!this.#triggerElement),
+        );
       } else if (item.hasAttribute('disabled') || item.tabIndex < 0) {
         item.setAttribute('aria-disabled', 'true');
         item.setAttribute('data-menu-disabled', '');
@@ -587,7 +596,7 @@ export default class Menu {
         throw new Error('Unreachable');
       }
 
-      if (!this.#isSubmenu && this.#triggerElement) {
+      if ((!this.#isSubmenu && this.#triggerElement) || !this.#isPortal) {
         const style = this.#listElement.style;
         style.setProperty('position', 'fixed');
         this.#cleanupPortal = createPortal(this.#listElement);
@@ -606,9 +615,11 @@ export default class Menu {
     } else {
       this.#clearSubmenuTimer();
 
+      /*
       this.#submenus.forEach((submenu) => {
         submenu.close();
       });
+      */
 
       const active = getActiveElement();
 
