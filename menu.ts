@@ -1,7 +1,7 @@
 /**
  * menu.ts
  *
- * @version 1.2.3
+ * @version 1.3.0
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -12,7 +12,6 @@
 // Imports
 // -----------------------------------------------------------------------------
 
-import type { Middleware, MiddlewareData, Placement } from '@floating-ui/dom';
 import {
   arrow,
   autoUpdate,
@@ -20,7 +19,9 @@ import {
   flip,
   offset,
   shift,
-} from '@floating-ui/dom';
+} from 'https://cdn.jsdelivr.net/npm/@floating-ui/dom@1.7.6/+esm';
+import { createPortal } from 'https://esm.sh/@y14e/portal';
+import type { Middleware, MiddlewareData, Placement } from '@floating-ui/dom';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -109,6 +110,7 @@ export default class Menu {
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
   #isDestroyed = false;
+  #cleanupPortal: (() => void) | null = null;
   #cleanupPopover: (() => void) | null = null;
 
   constructor(root: HTMLElement, options: MenuOptions = {}, isSubmenu = false) {
@@ -337,10 +339,7 @@ export default class Menu {
   }
 
   #onOutsidePointerDown = (event: PointerEvent) => {
-    if (
-      !this.#triggerElement ||
-      event.composedPath().includes(this.#rootElement)
-    ) {
+    if (!this.#triggerElement || this.#includesRoot(event)) {
       return;
     }
 
@@ -350,13 +349,14 @@ export default class Menu {
 
   #onRootFocusIn = (event: FocusEvent) => {
     const target = event.currentTarget;
+    const active = getActiveElement();
 
-    if (!(target instanceof HTMLElement)) {
+    if (!(target instanceof HTMLElement) || !(active instanceof HTMLElement)) {
       return;
     }
 
-    (!this.#rootElement.contains(target) ||
-      !this.#rootElement.contains(getActiveElement())) &&
+    !this.#containsRoot(target) &&
+      !this.#containsRoot(active) &&
       this.#resetTabIndex(true);
   };
 
@@ -365,7 +365,7 @@ export default class Menu {
 
     if (
       !(target instanceof HTMLElement) || // Not a type guard
-      !this.#rootElement.contains(target)
+      !this.#containsRoot(target)
     ) {
       this.#resetTabIndex();
       this.close();
@@ -571,14 +571,14 @@ export default class Menu {
     }
 
     if (this.#triggerElement) {
-      requestAnimationFrame(() => {
-        this.#triggerElement?.setAttribute('aria-expanded', String(isOpen));
-      });
+      requestAnimationFrame(() => 
+        this.#triggerElement?.setAttribute('aria-expanded', String(isOpen))
+      );
     }
 
     if (isOpen) {
       Menu.#menus
-        .filter((m) => !m.#rootElement.contains(this.#rootElement))
+        .filter((m) => !m.#containsRoot(this.#rootElement))
         .forEach((menu) => {
           menu.close();
         });
@@ -586,6 +586,17 @@ export default class Menu {
       if (!this.#listElement) {
         throw new Error('Unreachable');
       }
+
+      if (!this.#isSubmenu && this.#triggerElement) {
+        const style = this.#listElement.style;
+        style.setProperty('position', 'fixed');
+        this.#cleanupPortal = createPortal(this.#listElement);
+        requestAnimationFrame(() => style.removeProperty('position'));
+      }
+
+      requestAnimationFrame(() =>
+        this.#listElement?.setAttribute('data-menu-open', ''),
+      );
 
       const { style } = this.#listElement;
       style.setProperty('display', 'block');
@@ -599,8 +610,14 @@ export default class Menu {
         submenu.close();
       });
 
+      const active = getActiveElement();
+
+      if (!(active instanceof HTMLElement)) {
+        return;
+      }
+
       this.#triggerElement &&
-        this.#rootElement.contains(getActiveElement()) &&
+        this.#containsRoot(active) &&
         this.#triggerElement.focus();
     }
 
@@ -609,13 +626,14 @@ export default class Menu {
       return;
     }
 
-    if (!isOpen) {
-      this.#cleanupPopover?.();
-      this.#cleanupPopover = null;
-    }
-
     if (!this.#listElement) {
       throw new Error('Unreachable');
+    }
+
+    if (!isOpen) {
+      this.#listElement.removeAttribute('data-menu-open');
+      this.#cleanupPopover?.();
+      this.#cleanupPopover = null;
     }
 
     const opacity = getComputedStyle(this.#listElement).getPropertyValue(
@@ -649,6 +667,8 @@ export default class Menu {
         const { style: listStyle } = this.#listElement;
 
         if (!isOpen) {
+          this.#cleanupPortal?.();
+          this.#cleanupPortal = null;
           this.#listElement.removeAttribute('data-menu-placement');
           listStyle.setProperty('display', 'none');
           listStyle.removeProperty('left');
@@ -674,6 +694,23 @@ export default class Menu {
       clearTimeout(this.#submenuTimer);
       this.#submenuTimer = undefined;
     }
+  }
+
+  #containsRoot(element: HTMLElement) {
+    return (
+      this.#rootElement.contains(element) ||
+      this.#listElement?.contains(element)
+    );
+  }
+
+  #includesRoot(event: PointerEvent) {
+    const path = event.composedPath();
+
+    if (!this.#listElement) {
+      return false;
+    }
+
+    return path.includes(this.#rootElement) || path.includes(this.#listElement);
   }
 
   #mergeOptions(target: DeepRequired<MenuOptions>, source: MenuOptions) {
