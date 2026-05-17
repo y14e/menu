@@ -1,7 +1,7 @@
 /**
  * menu.ts
  *
- * @version 1.3.0
+ * @version 1.3.1
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -51,6 +51,11 @@ export interface MenuPopoverOptions {
   readonly arrow?: boolean;
   readonly middleware?: Middleware[];
   readonly placement?: Placement | string;
+}
+
+interface InternalOptions {
+  readonly isSubmenu?: boolean;
+  readonly isPortal?: boolean;
 }
 
 type DeepRequired<T> = T extends (...args: unknown[]) => unknown
@@ -114,11 +119,21 @@ export default class Menu {
   #cleanupPortal: (() => void) | null = null;
   #cleanupPopover: (() => void) | null = null;
 
+  constructor(root: HTMLElement, options?: MenuOptions);
+
+  /**
+   * @internal Internal constructor
+   */
+  constructor(
+    root: HTMLElement,
+    options?: MenuOptions,
+    _internal?: InternalOptions,
+  );
+
   constructor(
     root: HTMLElement,
     options: MenuOptions = {},
-    isSubmenu = false,
-    isPortal = false,
+    _internal: InternalOptions = {},
   ) {
     if (!(root instanceof HTMLElement)) {
       throw new TypeError('Invalid root element');
@@ -129,6 +144,7 @@ export default class Menu {
     this.#settings = this.#mergeOptions(this.#defaults, options);
     matchMedia('(prefers-reduced-motion: reduce)').matches &&
       Object.assign(this.#settings.animation, { duration: 0 });
+    const { isSubmenu = false, isPortal = false } = _internal;
     this.#isSubmenu = isSubmenu;
     this.#isPortal = isPortal;
     const { selector } = this.#settings;
@@ -312,7 +328,10 @@ export default class Menu {
 
       if (parent?.querySelector(this.#settings.selector.list)) {
         this.#submenus.push(
-          new Menu(parent, this.#settings, true, !!this.#triggerElement),
+          new Menu(parent, this.#settings, {
+            isSubmenu: true,
+            isPortal: !!this.#triggerElement,
+          }),
         );
       } else if (item.hasAttribute('disabled') || item.tabIndex < 0) {
         item.setAttribute('aria-disabled', 'true');
