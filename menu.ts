@@ -1,7 +1,7 @@
 /**
  * menu.ts
  *
- * @version 1.3.1
+ * @version 1.3.2
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -20,8 +20,8 @@ import {
   flip,
   offset,
   shift,
-} from '@floating-ui/dom';
-import { createPortal } from '@y14e/portal';
+} from 'https://esm.sh/@floating-ui/dom';
+import { createPortal } from 'https://esm.sh/@y14e/portal';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -426,7 +426,11 @@ export default class Menu {
 
     event.preventDefault();
     event.stopPropagation();
-    this.open();
+
+    if (key !== 'Enter' && key !== ' ') {
+      this.open();
+    }
+
     const focusables = this.#itemElements.filter(isFocusable);
     let index = 0;
 
@@ -600,11 +604,7 @@ export default class Menu {
       return;
     }
 
-    if (this.#triggerElement) {
-      requestAnimationFrame(() =>
-        this.#triggerElement?.setAttribute('aria-expanded', String(isOpen)),
-      );
-    }
+    this.#triggerElement?.setAttribute('aria-expanded', String(isOpen));
 
     if (isOpen) {
       Menu.#menus
@@ -635,13 +635,11 @@ export default class Menu {
       this.#itemElements.find(isFocusable)?.focus();
     } else {
       this.#clearSubmenuTimer();
-
       /*
       this.#submenus.forEach((submenu) => {
         submenu.close();
       });
       */
-
       const active = getActiveElement();
 
       if (!(active instanceof HTMLElement)) {
