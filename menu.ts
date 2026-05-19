@@ -1,7 +1,7 @@
 /**
  * menu.ts
  *
- * @version 1.3.2
+ * @version 1.3.3
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -12,7 +12,6 @@
 // Imports
 // -----------------------------------------------------------------------------
 
-import type { Middleware, MiddlewareData, Placement } from '@floating-ui/dom';
 import {
   arrow,
   autoUpdate,
@@ -22,6 +21,7 @@ import {
   shift,
 } from 'https://esm.sh/@floating-ui/dom';
 import { createPortal } from 'https://esm.sh/@y14e/portal';
+import type { Middleware, MiddlewareData, Placement } from '@floating-ui/dom';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -74,7 +74,7 @@ export default class Menu {
   static defaults: MenuOptions = {};
   static #menus: Menu[] = [];
 
-  #rootElement: HTMLElement;
+  #rootElement!: HTMLElement;
   #defaults = {
     animation: { duration: 300 },
     delay: 200,
@@ -100,11 +100,11 @@ export default class Menu {
       trigger: '[data-menu-trigger]',
     },
   };
-  #settings: DeepRequired<MenuOptions>;
-  #isSubmenu: boolean;
-  #isPortal: boolean;
-  #triggerElement: HTMLElement | null;
-  #listElement: HTMLElement | null;
+  #settings!: DeepRequired<MenuOptions>;
+  #isSubmenu!: boolean;
+  #isPortal!: boolean;
+  #triggerElement!: HTMLElement | null;
+  #listElement!: HTMLElement | null;
   #itemElements!: HTMLElement[];
   #itemElementsByFirstChar = new Map<string, HTMLElement[]>();
   #checkboxItemElements: HTMLElement[] = [];
@@ -137,6 +137,11 @@ export default class Menu {
   ) {
     if (!(root instanceof HTMLElement)) {
       throw new TypeError('Invalid root element');
+    }
+
+    if (root.hasAttribute('data-menu-initialized')) {
+      console.warn('Already initialized');
+      return;
     }
 
     this.#rootElement = root;
