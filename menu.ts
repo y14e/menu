@@ -320,6 +320,7 @@ export default class Menu {
           'aria-expanded',
           'aria-haspopup',
           'id',
+          'style',
           'tabindex',
         ],
       );
