@@ -1,17 +1,20 @@
 /**
- * menu.ts
+ * Menu
+ * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
+ * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.3.8
+ * @version 1.4.0
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
- * @see {@link https://github.com/y14e/menu-ts}
+ * @see {@link https://github.com/y14e/menu}
  */
 
 // -----------------------------------------------------------------------------
 // Imports
 // -----------------------------------------------------------------------------
 
+import type { Middleware, MiddlewareData, Placement } from '@floating-ui/dom';
 import {
   arrow,
   autoUpdate,
@@ -19,14 +22,14 @@ import {
   flip,
   offset,
   shift,
-} from 'https://esm.sh/@floating-ui/dom';
+} from '@floating-ui/dom';
 import {
   addTokenToAttribute,
   restoreAttributes,
   saveAttributes,
-} from 'https://esm.sh/@y14e/attributes-utils';
-import { createPortal } from 'https://esm.sh/@y14e/portal';
-import type { Middleware, MiddlewareData, Placement } from '@floating-ui/dom';
+} from '@y14e/attributes-utils';
+import { createPortal } from '@y14e/portal';
+import { createRovingTabIndex } from '@y14e/roving-tabindex';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -111,7 +114,6 @@ export default class Menu {
   #triggerElement!: HTMLElement | null;
   #listElement!: HTMLElement | null;
   #itemElements!: HTMLElement[];
-  #itemElementsByFirstChar = new Map<string, HTMLElement[]>();
   #checkboxItemElements: HTMLElement[] = [];
   #radioItemElements: HTMLElement[] = [];
   #radioItemElementsByGroup = new WeakMap<HTMLElement, HTMLElement[]>();
@@ -122,6 +124,7 @@ export default class Menu {
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
   #isDestroyed = false;
   #cleanupPortal: (() => void) | null = null;
+  #cleanupRovingTabIndex: (() => void) | null = null;
   #cleanupPopover: (() => void) | null = null;
 
   constructor(root: HTMLElement, options?: MenuOptions);
@@ -182,24 +185,6 @@ export default class Menu {
     }
 
     this.#itemElements.forEach((item) => {
-      const value = item.ariaKeyShortcuts;
-      const keys = (value?.split(/\s+/) ?? [item.textContent?.trim()[0] ?? ''])
-        .filter((key) => /^\S$/i.test(key))
-        .map((key) => key.toLowerCase());
-
-      keys.forEach((key) => {
-        const items = this.#itemElementsByFirstChar.get(key) ?? [];
-        items.push(item);
-        this.#itemElementsByFirstChar.set(key, items);
-      });
-
-      const first = keys[0];
-
-      if (!value && first) {
-        saveAttributes([item], ['aria-keyshortcuts']);
-        item.setAttribute('aria-keyshortcuts', first);
-      }
-
       const role = item.role;
 
       if (role === 'menuitemcheckbox') {
@@ -259,6 +244,8 @@ export default class Menu {
     this.#isDestroyed = true;
     this.#controller?.abort();
     this.#controller = null;
+    this.#cleanupRovingTabIndex?.();
+    this.#cleanupRovingTabIndex = null;
     this.#cleanupPortal?.();
     this.#cleanupPortal = null;
     this.#cleanupPopover?.();
@@ -276,15 +263,20 @@ export default class Menu {
 
     this.#animation?.cancel();
     this.#animation = null;
-    restoreAttributes([
-      this.#triggerElement,
-      this.#listElement,
-      ...this.#itemElements,
-    ]);
+    const elements = this.#itemElements;
+
+    if (this.#triggerElement) {
+      elements.push(this.#triggerElement);
+    }
+
+    if (this.#listElement) {
+      elements.push(this.#listElement);
+    }
+
+    restoreAttributes(elements);
     this.#triggerElement = null;
     this.#listElement = null;
     this.#itemElements.length = 0;
-    this.#itemElementsByFirstChar.clear();
     this.#checkboxItemElements.length = 0;
     this.#radioItemElements.length = 0;
     this.#arrowElement = null;
@@ -389,8 +381,6 @@ export default class Menu {
       [this.#checkboxItemElements, this.#radioItemElements].every(
         (list) => !list.includes(item),
       ) && item.setAttribute('role', 'menuitem');
-      item.addEventListener('blur', this.#onItemBlur, { signal });
-      item.addEventListener('focus', this.#onItemFocus, { signal });
       item.addEventListener('pointerenter', this.#onItemPointerEnter, {
         signal,
       });
@@ -413,6 +403,14 @@ export default class Menu {
     !this.#isSubmenu &&
       this.#rootElement.setAttribute('data-menu-initialized', '');
     Menu.#menus.push(this);
+
+    const { item, list } = this.#settings.selector;
+    this.#cleanupRovingTabIndex = createRovingTabIndex(this.#listElement, {
+      direction: 'vertical',
+      selector: `${item}:not(:scope ${list} *, [data-menu-disabled])`,
+      typeahead: true,
+      wrap: true,
+    });
   }
 
   #onOutsidePointerDown = (event: PointerEvent) => {
@@ -517,36 +515,19 @@ export default class Menu {
         'Enter',
         'Escape',
         ' ',
-        'End',
-        'Home',
         ...(this.#isSubmenu ? ['ArrowLeft'] : []),
-        'ArrowUp',
-        'ArrowDown',
       ].includes(key)
     ) {
-      const isChar = /^\S$/i.test(key);
-
-      if (
-        !isChar ||
-        !this.#itemElementsByFirstChar.get(key.toLowerCase())?.some(isFocusable)
-      ) {
-        isChar && event.stopPropagation();
-        return;
-      }
+      return;
     }
 
     event.preventDefault();
     event.stopPropagation();
-    const focusables = this.#itemElements.filter(isFocusable);
     const active = getActiveElement();
 
     if (!(active instanceof HTMLElement)) {
       return;
     }
-
-    const currentIndex = focusables.indexOf(active);
-    let newIndex = currentIndex;
-    let target = focusables;
 
     switch (key) {
       case 'Tab':
@@ -558,51 +539,7 @@ export default class Menu {
       case ' ':
         active.click();
         return;
-      case 'End':
-        newIndex = -1;
-        break;
-      case 'Home':
-        newIndex = 0;
-        break;
-      case 'ArrowUp':
-        newIndex = currentIndex - 1;
-        break;
-      case 'ArrowDown':
-        newIndex = (currentIndex + 1) % focusables.length;
-        break;
-      default: {
-        target =
-          this.#itemElementsByFirstChar
-            .get(key.toLowerCase())
-            ?.filter(isFocusable) ?? [];
-        const foundIndex = target.findIndex(
-          (focusable) => focusables.indexOf(focusable) > currentIndex,
-        );
-        newIndex = foundIndex !== -1 ? foundIndex : 0;
-      }
     }
-
-    target.at(newIndex)?.focus();
-  };
-
-  #onItemBlur = (event: FocusEvent) => {
-    const item = event.currentTarget;
-
-    if (!(item instanceof HTMLElement)) {
-      return;
-    }
-
-    item.setAttribute('tabindex', '-1');
-  };
-
-  #onItemFocus = (event: FocusEvent) => {
-    const item = event.currentTarget;
-
-    if (!(item instanceof HTMLElement)) {
-      return;
-    }
-
-    item.setAttribute('tabindex', '0');
   };
 
   #onItemPointerEnter = (event: PointerEvent) => {
@@ -618,7 +555,6 @@ export default class Menu {
         submenu.#toggle(submenu.#triggerElement === item);
       });
 
-      item.setAttribute('tabindex', '0');
       item.focus();
     }, this.#settings.delay);
   };

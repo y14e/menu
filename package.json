@@ -1,0 +1,57 @@
+{
+  "name": "@y14e/menu",
+  "version": "1.4.0",
+  "description": "WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "prepublishOnly": "npm run build",
+    "lint": "tsc --noEmit"
+  },
+  "keywords": [
+    "a11y",
+    "accessibility",
+    "dropdown",
+    "menu",
+    "component",
+    "typescript",
+    "utility"
+  ],
+  "author": "Yusuke Kamiyamane",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/y14e/menu.git"
+  },
+  "bugs": {
+    "url": "https://github.com/y14e/menu/issues"
+  },
+  "homepage": "https://github.com/y14e/menu#readme",
+  "devDependencies": {
+    "@floating-ui/dom": "^1.7.6",
+    "@y14e/attributes-utils": "^1.1.0",
+    "@y14e/portal": "^1.2.9",
+    "@y14e/roving-tabindex": "^2.0.6",
+    "bun-types": "latest",
+    "tsup": "^8.0.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
