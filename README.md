@@ -23,8 +23,6 @@ import Tabs from 'https://esm.unpkg.com/@y14e/menu@1.4.0';
 ## Usage
 
 ```ts
-import Menu from './menu';
-
 new Menu(root, options);
 // => Menu
 //
