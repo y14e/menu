@@ -110,7 +110,7 @@ menu.destroy(force);
 
 ## Demo
 
-https://y14e.github.io/menu-ts/
+https://y14e.github.io/menu/
 
 ## Credits
 
