@@ -10,14 +10,14 @@ npm i @y14e/menu
 
 ```ts
 // npm
-import Tabs from '@y14e/menu@1.4.0';
+import Menu from '@y14e/menu@1.4.1';
 
 // CDNs
-import Tabs from 'https://esm.sh/@y14e/menu@1.4.0';
+import Menu from 'https://esm.sh/@y14e/menu@1.4.1';
 // or
-import Tabs from 'https://cdn.jsdelivr.net/npm/@y14e/menu@1.4.0/+esm';
+import Menu from 'https://cdn.jsdelivr.net/npm/@y14e/menu@1.4.1/+esm';
 // or
-import Tabs from 'https://esm.unpkg.com/@y14e/menu@1.4.0';
+import Menu from 'https://esm.unpkg.com/@y14e/menu@1.4.1';
 ```
 
 ## Usage
