@@ -1,6 +1,24 @@
-# menu.ts
+# Menu
 
 WAI-ARIA compliant menu ([menu button](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/)) pattern implementation in TypeScript. Supports checkbox item, radio item, and infinitely nested menus.
+
+## Install
+
+```bash
+npm i @y14e/menu
+```
+
+```ts
+// npm
+import Tabs from '@y14e/menu@1.4.0';
+
+// CDNs
+import Tabs from 'https://esm.sh/@y14e/menu@1.4.0';
+// or
+import Tabs from 'https://cdn.jsdelivr.net/npm/@y14e/menu@1.4.0/+esm';
+// or
+import Tabs from 'https://esm.unpkg.com/@y14e/menu@1.4.0';
+```
 
 ## Usage
 
