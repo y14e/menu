@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.4.2
+ * @version 1.4.3
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -228,8 +228,8 @@ export default class Menu {
     this.#initialize();
   }
 
-  open() {
-    this.#toggle(true);
+  open(focusLastItem = false) {
+    this.#toggle(true, focusLastItem);
   }
 
   close() {
@@ -298,7 +298,7 @@ export default class Menu {
     });
 
     if (!this.#listElement) {
-      throw new Error('Unreachable');
+      return;
     }
 
     saveAttributes([this.#listElement], ['aria-labelledby', 'id', 'role']);
@@ -585,7 +585,7 @@ export default class Menu {
     });
   };
 
-  #toggle(isOpen: boolean) {
+  #toggle(isOpen: boolean, isFocusLastItem = false) {
     if (this.#triggerElement?.ariaExpanded === String(isOpen)) {
       return;
     }
@@ -600,7 +600,7 @@ export default class Menu {
         });
 
       if (!this.#listElement) {
-        throw new Error('Unreachable');
+        return;
       }
 
       if ((!this.#isSubmenu && this.#triggerElement) || !this.#isPortal) {
@@ -618,14 +618,9 @@ export default class Menu {
       style.setProperty('display', 'block');
       style.setProperty('opacity', '0');
       this.#triggerElement && this.#updatePopover();
-      this.#itemElements.find(isFocusable)?.focus();
+      this.#itemElements.filter(isFocusable).at(isFocusLastItem ? -1 : 0)?.focus();
     } else {
       this.#clearSubmenuTimer();
-      /*
-      this.#submenus.forEach((submenu) => {
-        submenu.close();
-      });
-      */
       const active = getActiveElement();
 
       if (!(active instanceof HTMLElement)) {
@@ -643,7 +638,7 @@ export default class Menu {
     }
 
     if (!this.#listElement) {
-      throw new Error('Unreachable');
+      return;
     }
 
     if (!isOpen) {
@@ -677,7 +672,7 @@ export default class Menu {
         cleanupAnimation();
 
         if (!this.#listElement) {
-          throw new Error('Unreachable');
+          return;
         }
 
         const { style } = this.#listElement;
@@ -805,7 +800,7 @@ export default class Menu {
           middlewareData: MiddlewareData;
         }) => {
           if (!this.#listElement) {
-            throw new Error('Unreachable');
+            return;
           }
 
           const { style: listStyle } = this.#listElement;
