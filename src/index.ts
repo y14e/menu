@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.4.3
+ * @version 1.4.4
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -28,6 +28,7 @@ import {
   restoreAttributes,
   saveAttributes,
 } from '@y14e/attributes-utils';
+import Button from '@y14e/button';
 import { createPortal } from '@y14e/portal';
 import { createRovingTabIndex } from '@y14e/roving-tabindex';
 
@@ -126,6 +127,7 @@ export default class Menu {
   #cleanupPortal: (() => void) | null = null;
   #cleanupRovingTabIndex: (() => void) | null = null;
   #cleanupPopover: (() => void) | null = null;
+  #buttons: Button[] = [];
 
   constructor(root: HTMLElement, options?: MenuOptions);
 
@@ -162,7 +164,7 @@ export default class Menu {
     this.#isPortal = isPortal;
     const { selector } = this.#settings;
     this.#triggerElement = this.#rootElement.querySelector<HTMLElement>(
-      selector[!this.#isSubmenu ? 'trigger' : 'item'],
+      selector[this.#isSubmenu ? 'item' : 'trigger'],
     );
     this.#listElement = this.#rootElement.querySelector<HTMLElement>(
       selector.list,
@@ -207,7 +209,7 @@ export default class Menu {
     });
 
     const settings =
-      this.#settings.popover[!this.#isSubmenu ? 'menu' : 'submenu'];
+      this.#settings.popover[this.#isSubmenu ? 'submenu' : 'menu'];
 
     if (settings.arrow) {
       this.#arrowElement = document.createElement('div');
@@ -251,6 +253,12 @@ export default class Menu {
     this.#cleanupPopover?.();
     this.#cleanupPopover = null;
     this.#clearSubmenuTimer();
+
+    this.#buttons.forEach((button) => {
+      button.destroy();
+    });
+
+    this.#buttons.length = 0;
     Menu.#menus = Menu.#menus.filter((menu) => menu !== this);
     this.#submenus &&
       (await Promise.all(this.#submenus.map((submenu) => submenu.destroy())));
@@ -344,6 +352,7 @@ export default class Menu {
         'aria-labelledby',
         this.#triggerElement.id,
       );
+      this.#buttons.push(new Button(this.#triggerElement));
     }
 
     this.#listElement.setAttribute('role', 'menu');
@@ -447,9 +456,9 @@ export default class Menu {
   #onTriggerClick = (event: MouseEvent) => {
     event.preventDefault();
     this.#toggle(
-      !this.#isSubmenu
-        ? this.#triggerElement?.ariaExpanded !== 'true'
-        : event.currentTarget === this.#triggerElement,
+      this.#isSubmenu
+        ? event.currentTarget === this.#triggerElement
+        : this.#triggerElement?.ariaExpanded !== 'true',
     );
   };
 
@@ -457,41 +466,16 @@ export default class Menu {
     const { key } = event;
 
     if (
-      ![
-        'Enter',
-        ' ',
-        ...(!this.#isSubmenu ? ['ArrowUp', 'ArrowDown'] : ['ArrowRight']),
-      ].includes(key)
+      !(this.#isSubmenu ? ['ArrowRight'] : ['ArrowUp', 'ArrowDown']).includes(
+        key,
+      )
     ) {
       return;
     }
 
     event.preventDefault();
     event.stopPropagation();
-
-    if (key !== 'Enter' && key !== ' ') {
-      this.open();
-    }
-
-    const focusables = this.#itemElements.filter(isFocusable);
-    let index = 0;
-
-    switch (key) {
-      case 'Enter':
-      case ' ':
-        this.#triggerElement?.click();
-        return;
-      case 'ArrowUp':
-        index = -1;
-        break;
-      case 'ArrowRight':
-        return;
-      case 'ArrowDown':
-        index = 0;
-        break;
-    }
-
-    focusables.at(index)?.focus();
+    this.open(key === 'ArrowUp');
   };
 
   #onListKeyDown = (event: KeyboardEvent) => {
@@ -618,7 +602,10 @@ export default class Menu {
       style.setProperty('display', 'block');
       style.setProperty('opacity', '0');
       this.#triggerElement && this.#updatePopover();
-      this.#itemElements.filter(isFocusable).at(isFocusLastItem ? -1 : 0)?.focus();
+      this.#itemElements
+        .filter(isFocusable)
+        .at(isFocusLastItem ? -1 : 0)
+        ?.focus();
     } else {
       this.#clearSubmenuTimer();
       const active = getActiveElement();
@@ -783,7 +770,7 @@ export default class Menu {
       }
 
       const options =
-        this.#settings.popover[!this.#isSubmenu ? 'menu' : 'submenu'];
+        this.#settings.popover[this.#isSubmenu ? 'submenu' : 'menu'];
       computePosition(this.#triggerElement, this.#listElement, {
         ...options,
         placement: options.placement as Placement,
