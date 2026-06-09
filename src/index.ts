@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.4.5
+ * @version 1.4.6
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -63,8 +63,9 @@ export interface MenuPopoverOptions {
 }
 
 interface InternalOptions {
-  readonly isSubmenu?: boolean;
+  readonly externalTrigger?: HTMLElement;
   readonly isPortal?: boolean;
+  readonly isSubmenu?: boolean;
 }
 
 type DeepRequired<T> = T extends (...args: unknown[]) => unknown
@@ -110,8 +111,9 @@ export default class Menu {
     },
   };
   #settings!: DeepRequired<MenuOptions>;
-  #isSubmenu!: boolean;
+  #externalTrigger!: HTMLElement | null;
   #isPortal!: boolean;
+  #isSubmenu!: boolean;
   #triggerElement!: HTMLElement | null;
   #listElement!: HTMLElement | null;
   #itemElements!: HTMLElement[];
@@ -159,9 +161,14 @@ export default class Menu {
     this.#settings = this.#mergeOptions(this.#defaults, options);
     matchMedia('(prefers-reduced-motion: reduce)').matches &&
       Object.assign(this.#settings.animation, { duration: 0 });
-    const { isSubmenu = false, isPortal = false } = _internal;
-    this.#isSubmenu = isSubmenu;
+    const {
+      externalTrigger = null,
+      isPortal = false,
+      isSubmenu = false,
+    } = _internal;
+    this.#externalTrigger = externalTrigger;
     this.#isPortal = isPortal;
+    this.#isSubmenu = isSubmenu;
     const { selector } = this.#settings;
     this.#triggerElement = this.#rootElement.querySelector<HTMLElement>(
       selector[this.#isSubmenu ? 'item' : 'trigger'],
@@ -271,6 +278,7 @@ export default class Menu {
 
     this.#animation?.cancel();
     this.#animation = null;
+    this.#externalTrigger = null;
     const elements = this.#itemElements;
 
     if (this.#triggerElement) {
@@ -374,8 +382,8 @@ export default class Menu {
       if (parent?.querySelector(this.#settings.selector.list)) {
         this.#submenus.push(
           new Menu(parent, this.#settings, {
-            isSubmenu: true,
             isPortal: !!this.#triggerElement,
+            isSubmenu: true,
           }),
         );
       } else if (item.hasAttribute('disabled') || item.tabIndex < 0) {
@@ -486,7 +494,7 @@ export default class Menu {
 
     if (shiftKey && key === 'Tab') {
       this.close();
-      requestAnimationFrame(() => this.#triggerElement?.focus());
+      requestAnimationFrame(() => this.#focusTrigger());
       return;
     }
 
@@ -586,7 +594,7 @@ export default class Menu {
         return;
       }
 
-      if ((!this.#isSubmenu && this.#triggerElement) || !this.#isPortal) {
+      if (!this.#isPortal || (!this.#isSubmenu && this.#triggerElement)) {
         const style = this.#listElement.style;
         style.setProperty('position', 'fixed');
         this.#cleanupPortal = createPortal(this.#listElement);
@@ -607,15 +615,7 @@ export default class Menu {
         ?.focus();
     } else {
       this.#clearSubmenuTimer();
-      const active = getActiveElement();
-
-      if (!(active instanceof HTMLElement)) {
-        return;
-      }
-
-      this.#triggerElement &&
-        this.#containsRoot(active) &&
-        this.#triggerElement.focus();
+      this.#focusTrigger();
     }
 
     // Skip if not in popover mode
@@ -698,6 +698,21 @@ export default class Menu {
       this.#rootElement.contains(element) ||
       this.#listElement?.contains(element)
     );
+  }
+
+  #focusTrigger() {
+    const active = getActiveElement();
+
+    if (!(active instanceof HTMLElement)) {
+      return;
+    }
+
+    const trigger = this.#externalTrigger ?? this.#triggerElement;
+
+    this.#containsRoot(active) &&
+      trigger &&
+      trigger.tabIndex >= 0 &&
+      trigger.focus();
   }
 
   #includesRoot(event: PointerEvent) {
