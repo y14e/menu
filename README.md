@@ -11,7 +11,7 @@ npm i @y14e/menu
 ```ts
 // npm
 import Menu from '@y14e/menu@1.4.7';
-// or
+// with middleware
 import Menu, { flip, offset, shift } from '@y14e/menu@1.4.7';
 
 // CDNs
