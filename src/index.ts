@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.4.8
+ * @version 1.5.0
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -64,6 +64,7 @@ export interface MenuPopoverOptions {
 
 interface InternalOptions {
   readonly externalTrigger?: HTMLElement;
+  readonly isMenubar?: boolean;
   readonly isPortal?: boolean;
   readonly isSubmenu?: boolean;
 }
@@ -112,6 +113,7 @@ export default class Menu {
   };
   #settings!: DeepRequired<MenuOptions>;
   #externalTrigger!: HTMLElement | null;
+  #isMenubar!: boolean;
   #isPortal!: boolean;
   #isSubmenu!: boolean;
   #triggerElement!: HTMLElement | null;
@@ -163,10 +165,12 @@ export default class Menu {
       Object.assign(this.#settings.animation, { duration: 0 });
     const {
       externalTrigger = null,
+      isMenubar = false,
       isPortal = false,
       isSubmenu = false,
     } = _internal;
     this.#externalTrigger = externalTrigger;
+    this.#isMenubar = isMenubar;
     this.#isPortal = isPortal;
     this.#isSubmenu = isSubmenu;
     const { selector } = this.#settings;
@@ -503,7 +507,8 @@ export default class Menu {
         'Enter',
         'Escape',
         ' ',
-        ...(this.#isSubmenu ? ['ArrowLeft'] : []),
+        'ArrowLeft',
+        ...(this.#isMenubar ? ['ArrowRight'] : []),
       ].includes(key)
     ) {
       return;
@@ -520,8 +525,18 @@ export default class Menu {
     switch (key) {
       case 'Tab':
       case 'Escape':
-      case 'ArrowLeft':
         this.close();
+        return;
+      case 'ArrowLeft':
+        if (this.#isMenubar) {
+          this.#closeAndMoveFocus('previous');
+        } else if (this.#isSubmenu && this.#triggerElement) {
+          this.close();
+        }
+
+        return;
+      case 'ArrowRight':
+        this.#closeAndMoveFocus('next');
         return;
       case 'Enter':
       case ' ':
@@ -691,6 +706,17 @@ export default class Menu {
       clearTimeout(this.#submenuTimer);
       this.#submenuTimer = undefined;
     }
+  }
+
+  #closeAndMoveFocus(direction: 'previous' | 'next') {
+    this.close();
+    requestAnimationFrame(() =>
+      (this.#externalTrigger ?? this.#triggerElement)?.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: direction === 'previous' ? 'ArrowLeft' : 'ArrowRight',
+        }),
+      ),
+    );
   }
 
   #containsRoot(element: HTMLElement) {
