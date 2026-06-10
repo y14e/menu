@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.5.0
+ * @version 1.5.1
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -241,15 +241,22 @@ export default class Menu {
     this.#initialize();
   }
 
-  open(focusLastItem = false) {
-    this.#toggle(true, focusLastItem);
+  open(): void;
+
+  /**
+   * @internal Internal open
+   */
+  open(_initialFocus?: 'first' | 'last'): void;
+
+  open(_initialFocus: 'first' | 'last' = 'first'): void {
+    this.#toggle(true, { initialFocus: _initialFocus });
   }
 
-  close() {
+  close(): void {
     this.#toggle(false);
   }
 
-  async destroy(force = false) {
+  async destroy(force = false): Promise<void> {
     if (this.#isDestroyed) {
       return;
     }
@@ -303,7 +310,7 @@ export default class Menu {
     this.#rootElement.removeAttribute('data-menu-initialized');
   }
 
-  #initialize() {
+  #initialize(): void {
     this.#controller = new AbortController();
     const { signal } = this.#controller;
     document.addEventListener('pointerdown', this.#onOutsidePointerDown, {
@@ -430,7 +437,7 @@ export default class Menu {
       this.#rootElement.setAttribute('data-menu-initialized', '');
   }
 
-  #onOutsidePointerDown = (event: PointerEvent) => {
+  #onOutsidePointerDown = (event: PointerEvent): void => {
     if (!this.#triggerElement || this.#includesRoot(event)) {
       return;
     }
@@ -439,7 +446,7 @@ export default class Menu {
     this.close();
   };
 
-  #onRootFocusIn = (event: FocusEvent) => {
+  #onRootFocusIn = (event: FocusEvent): void => {
     const target = event.currentTarget;
     const active = getActiveElement();
 
@@ -452,7 +459,7 @@ export default class Menu {
       this.#resetTabIndex(true);
   };
 
-  #onRootFocusOut = (event: FocusEvent) => {
+  #onRootFocusOut = (event: FocusEvent): void => {
     const target = event.relatedTarget;
 
     if (
@@ -464,7 +471,7 @@ export default class Menu {
     }
   };
 
-  #onTriggerClick = (event: MouseEvent) => {
+  #onTriggerClick = (event: MouseEvent): void => {
     event.preventDefault();
     this.#toggle(
       this.#isSubmenu
@@ -473,7 +480,7 @@ export default class Menu {
     );
   };
 
-  #onTriggerKeyDown = (event: KeyboardEvent) => {
+  #onTriggerKeyDown = (event: KeyboardEvent): void => {
     const { key } = event;
 
     if (
@@ -486,10 +493,10 @@ export default class Menu {
 
     event.preventDefault();
     event.stopPropagation();
-    this.open(key === 'ArrowUp');
+    this.open(key === 'ArrowDown' ? 'first' : 'last');
   };
 
-  #onListKeyDown = (event: KeyboardEvent) => {
+  #onListKeyDown = (event: KeyboardEvent): void => {
     const { shiftKey, key } = event;
 
     if (key === 'Tab' && ((!this.#triggerElement && shiftKey) || !shiftKey)) {
@@ -545,7 +552,7 @@ export default class Menu {
     }
   };
 
-  #onItemPointerEnter = (event: PointerEvent) => {
+  #onItemPointerEnter = (event: PointerEvent): void => {
     this.#clearSubmenuTimer();
     const item = event.currentTarget;
 
@@ -562,11 +569,11 @@ export default class Menu {
     }, this.#settings.delay);
   };
 
-  #onItemPointerLeave = () => {
+  #onItemPointerLeave = (): void => {
     this.#clearSubmenuTimer();
   };
 
-  #onCheckboxItemClick = (event: MouseEvent) => {
+  #onCheckboxItemClick = (event: MouseEvent): void => {
     const item = event.currentTarget;
 
     if (!(item instanceof HTMLElement)) {
@@ -576,7 +583,7 @@ export default class Menu {
     item.setAttribute('aria-checked', String(item.ariaChecked !== 'true'));
   };
 
-  #onRadioItemClick = (event: MouseEvent) => {
+  #onRadioItemClick = (event: MouseEvent): void => {
     const item = event.currentTarget;
 
     if (!(item instanceof HTMLElement)) {
@@ -591,7 +598,10 @@ export default class Menu {
     });
   };
 
-  #toggle(isOpen: boolean, isFocusLastItem = false) {
+  #toggle(
+    isOpen: boolean,
+    options: { initialFocus?: 'first' | 'last' } = {},
+  ): void {
     if (this.#triggerElement?.ariaExpanded === String(isOpen)) {
       return;
     }
@@ -624,9 +634,10 @@ export default class Menu {
       style.setProperty('display', 'block');
       style.setProperty('opacity', '0');
       this.#triggerElement && this.#updatePopover();
+      const { initialFocus = 'first' } = options;
       this.#itemElements
         .filter(isFocusable)
-        .at(isFocusLastItem ? -1 : 0)
+        .at(initialFocus === 'first' ? 0 : -1)
         ?.focus();
     } else {
       this.#clearSubmenuTimer();
@@ -657,7 +668,7 @@ export default class Menu {
       { duration: this.#settings.animation.duration, easing: 'ease' },
     );
 
-    const cleanupAnimation = () => {
+    const cleanupAnimation = (): void => {
       this.#animation = null;
     };
 
@@ -701,14 +712,14 @@ export default class Menu {
     );
   }
 
-  #clearSubmenuTimer() {
+  #clearSubmenuTimer(): void {
     if (this.#submenuTimer !== undefined) {
       clearTimeout(this.#submenuTimer);
       this.#submenuTimer = undefined;
     }
   }
 
-  #closeAndMoveFocus(direction: 'previous' | 'next') {
+  #closeAndMoveFocus(direction: 'previous' | 'next'): void {
     this.close();
     requestAnimationFrame(() =>
       (this.#externalTrigger ?? this.#triggerElement)?.dispatchEvent(
@@ -719,14 +730,14 @@ export default class Menu {
     );
   }
 
-  #containsRoot(element: HTMLElement) {
+  #containsRoot(element: HTMLElement): boolean {
     return (
       this.#rootElement.contains(element) ||
-      this.#listElement?.contains(element)
+      !!this.#listElement?.contains(element)
     );
   }
 
-  #focusTrigger() {
+  #focusTrigger(): void {
     const active = getActiveElement();
 
     if (!(active instanceof HTMLElement)) {
@@ -737,7 +748,7 @@ export default class Menu {
       (this.#externalTrigger ?? this.#triggerElement)?.focus();
   }
 
-  #includesRoot(event: PointerEvent) {
+  #includesRoot(event: PointerEvent): boolean {
     const path = event.composedPath();
 
     if (!this.#listElement) {
@@ -747,7 +758,10 @@ export default class Menu {
     return path.includes(this.#rootElement) || path.includes(this.#listElement);
   }
 
-  #mergeOptions(target: DeepRequired<MenuOptions>, source: MenuOptions) {
+  #mergeOptions(
+    target: DeepRequired<MenuOptions>,
+    source: MenuOptions,
+  ): DeepRequired<MenuOptions> {
     return {
       ...target,
       ...source,
@@ -776,7 +790,7 @@ export default class Menu {
     };
   }
 
-  #resetTabIndex(isForce = false) {
+  #resetTabIndex(isForce = false): void {
     if (this.#triggerElement || isForce) {
       this.#itemElements.forEach((item) => {
         item.setAttribute('tabindex', '-1');
@@ -795,12 +809,12 @@ export default class Menu {
     }
   }
 
-  #updatePopover() {
+  #updatePopover(): void {
     if (!this.#triggerElement) {
       return;
     }
 
-    const compute = () => {
+    const compute = (): void => {
       if (!this.#triggerElement || !this.#listElement) {
         return;
       }
@@ -906,7 +920,7 @@ export default class Menu {
 // Utils
 // -----------------------------------------------------------------------------
 
-function getActiveElement() {
+function getActiveElement(): Element | null {
   let current = document.activeElement;
 
   while (current?.shadowRoot?.activeElement) {
@@ -916,7 +930,7 @@ function getActiveElement() {
   return current;
 }
 
-function isFocusable(element: HTMLElement) {
+function isFocusable(element: HTMLElement): boolean {
   return (
     !element.hasAttribute('data-menu-disabled') &&
     !element.hasAttribute('disabled')
