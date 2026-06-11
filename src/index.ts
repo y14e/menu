@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.5.3
+ * @version 1.5.4
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -67,6 +67,7 @@ interface InternalOptions {
   readonly isMenubar?: boolean;
   readonly isPortal?: boolean;
   readonly isSubmenu?: boolean;
+  readonly popoverRef?: HTMLElement | null;
 }
 
 type DeepRequired<T> = T extends (...args: unknown[]) => unknown
@@ -116,6 +117,7 @@ export default class Menu {
   #isMenubar!: boolean;
   #isPortal!: boolean;
   #isSubmenu!: boolean;
+  #popoverRef!: HTMLElement | null;
   #triggerElement!: HTMLElement | null;
   #listElement!: HTMLElement | null;
   #itemElements!: HTMLElement[];
@@ -177,6 +179,7 @@ export default class Menu {
     this.#triggerElement = this.#rootElement.querySelector<HTMLElement>(
       selector[this.#isSubmenu ? 'item' : 'trigger'],
     );
+    this.#popoverRef = _internal.popoverRef ?? this.#triggerElement;
     this.#listElement = this.#rootElement.querySelector<HTMLElement>(
       selector.list,
     );
@@ -809,18 +812,18 @@ export default class Menu {
   }
 
   #updatePopover(): void {
-    if (!this.#triggerElement) {
+    if (!this.#popoverRef) {
       return;
     }
 
     const compute = (): void => {
-      if (!this.#triggerElement || !this.#listElement) {
+      if (!this.#popoverRef || !this.#listElement) {
         return;
       }
 
       const options =
         this.#settings.popover[this.#isSubmenu ? 'submenu' : 'menu'];
-      computePosition(this.#triggerElement, this.#listElement, {
+      computePosition(this.#popoverRef, this.#listElement, {
         ...options,
         placement: options.placement as Placement,
       }).then(
@@ -903,11 +906,9 @@ export default class Menu {
       );
     };
 
-    compute();
-
     if (!this.#cleanupPopover) {
       this.#cleanupPopover = autoUpdate(
-        this.#triggerElement,
+        this.#popoverRef,
         this.#listElement,
         compute,
       );
