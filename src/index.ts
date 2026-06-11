@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.5.2
+ * @version 1.5.3
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -124,14 +124,14 @@ export default class Menu {
   #radioItemElementsByGroup = new WeakMap<HTMLElement, HTMLElement[]>();
   #arrowElement!: HTMLElement | null;
   #controller: AbortController | null = null;
+  #cleanupPopover: (() => void) | null = null;
+  #cleanupPortal: (() => void) | null = null;
+  #cleanupRovingTabIndex: (() => void) | null = null;
   #animation: Animation | null = null;
+  #buttons: Button[] = [];
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
   #isDestroyed = false;
-  #cleanupPortal: (() => void) | null = null;
-  #cleanupRovingTabIndex: (() => void) | null = null;
-  #cleanupPopover: (() => void) | null = null;
-  #buttons: Button[] = [];
 
   constructor(root: HTMLElement, options?: MenuOptions);
 
@@ -289,11 +289,11 @@ export default class Menu {
 
     this.#animation?.cancel();
     this.#animation = null;
-    this.#externalTrigger = null;
+    const trigger = this.#getTrigger();
     const elements = this.#itemElements;
 
-    if (this.#triggerElement) {
-      elements.push(this.#triggerElement);
+    if (trigger) {
+      elements.push(trigger);
     }
 
     if (this.#listElement) {
@@ -301,6 +301,7 @@ export default class Menu {
     }
 
     restoreAttributes(elements);
+    this.#externalTrigger = null;
     this.#triggerElement = null;
     this.#listElement = null;
     this.#itemElements.length = 0;
@@ -329,10 +330,11 @@ export default class Menu {
     }
 
     saveAttributes([this.#listElement], ['aria-labelledby', 'id', 'role']);
+    const trigger = this.#getTrigger();
 
-    if (this.#triggerElement) {
+    if (trigger && this.#triggerElement) {
       saveAttributes(
-        [this.#triggerElement],
+        [trigger],
         [
           'aria-controls',
           'aria-disabled',
@@ -345,19 +347,15 @@ export default class Menu {
       );
       const id = Math.random().toString(36).slice(-8);
       this.#listElement.id ||= `menu-list-${id}`;
-      addTokenToAttribute(
-        this.#triggerElement,
-        'aria-controls',
-        this.#listElement.id,
-      );
-      this.#triggerElement.setAttribute('aria-expanded', 'false');
-      this.#triggerElement.setAttribute('aria-haspopup', 'true');
-      this.#triggerElement.id ||= `menu-trigger-${id}`;
+      addTokenToAttribute(trigger, 'aria-controls', this.#listElement.id);
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.setAttribute('aria-haspopup', 'true');
+      trigger.id ||= `menu-trigger-${id}`;
 
-      if (!isFocusable(this.#triggerElement)) {
-        this.#triggerElement.setAttribute('aria-disabled', 'true');
-        this.#triggerElement.setAttribute('tabindex', '-1');
-        this.#triggerElement.style.setProperty('pointer-events', 'none');
+      if (!isFocusable(trigger)) {
+        trigger.setAttribute('aria-disabled', 'true');
+        trigger.setAttribute('tabindex', '-1');
+        trigger.style.setProperty('pointer-events', 'none');
       }
 
       this.#triggerElement.addEventListener('click', this.#onTriggerClick, {
@@ -366,11 +364,7 @@ export default class Menu {
       this.#triggerElement.addEventListener('keydown', this.#onTriggerKeyDown, {
         signal,
       });
-      addTokenToAttribute(
-        this.#listElement,
-        'aria-labelledby',
-        this.#triggerElement.id,
-      );
+      addTokenToAttribute(this.#listElement, 'aria-labelledby', trigger.id);
       this.#buttons.push(new Button(this.#triggerElement));
     }
 
@@ -476,7 +470,7 @@ export default class Menu {
     this.#toggle(
       this.#isSubmenu
         ? event.currentTarget === this.#triggerElement
-        : this.#triggerElement?.ariaExpanded !== 'true',
+        : this.#getTrigger()?.ariaExpanded !== 'true',
     );
   };
 
@@ -602,11 +596,13 @@ export default class Menu {
     isOpen: boolean,
     options: { initialFocus?: 'first' | 'last' } = {},
   ): void {
-    if (this.#triggerElement?.ariaExpanded === String(isOpen)) {
+    const trigger = this.#getTrigger();
+
+    if (trigger?.ariaExpanded === String(isOpen)) {
       return;
     }
 
-    this.#triggerElement?.setAttribute('aria-expanded', String(isOpen));
+    trigger?.setAttribute('aria-expanded', String(isOpen));
 
     if (isOpen) {
       Menu.#menus
@@ -722,7 +718,7 @@ export default class Menu {
   #closeAndMoveFocus(direction: 'previous' | 'next'): void {
     this.close();
     requestAnimationFrame(() =>
-      (this.#externalTrigger ?? this.#triggerElement)?.dispatchEvent(
+      this.#getTrigger()?.dispatchEvent(
         new KeyboardEvent('keydown', {
           key: direction === 'previous' ? 'ArrowLeft' : 'ArrowRight',
         }),
@@ -744,8 +740,11 @@ export default class Menu {
       return;
     }
 
-    this.#containsRoot(active) &&
-      (this.#externalTrigger ?? this.#triggerElement)?.focus();
+    this.#containsRoot(active) && this.#getTrigger()?.focus();
+  }
+
+  #getTrigger(): HTMLElement | null {
+    return this.#externalTrigger ?? this.#triggerElement;
   }
 
   #includesRoot(event: PointerEvent): boolean {
