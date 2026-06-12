@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.5.7
+ * @version 1.5.8
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -531,8 +531,7 @@ export default class Menu {
         break;
       case 'ArrowLeft':
       case 'ArrowRight':
-        this.#isMenubar && this.close();
-        this.#dispatchTriggerKeyDown(key);
+        this.#isMenubar && this.#dispatchTriggerKeyDown(key);
         break;
     }
   };
@@ -718,7 +717,14 @@ export default class Menu {
   }
 
   #dispatchTriggerKeyDown(key: string): void {
-    this.#getTrigger()?.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    const trigger = this.#getTrigger();
+
+    if (!trigger) {
+      return;
+    }
+
+    trigger.focus();
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key }));
   }
 
   #focusTrigger(): void {
