@@ -10,16 +10,16 @@ npm i @y14e/menu
 
 ```ts
 // npm
-import Menu from '@y14e/menu@1.5.10';
+import Menu from '@y14e/menu@1.6.0';
 // with middleware
-import Menu, { flip, offset, shift } from '@y14e/menu@1.5.10';
+import Menu, { flip, offset, shift } from '@y14e/menu@1.6.0';
 
 // CDNs
-import Menu from 'https://esm.sh/@y14e/menu@1.5.10';
+import Menu from 'https://esm.sh/@y14e/menu@1.6.0';
 // or
-import Menu from 'https://cdn.jsdelivr.net/npm/@y14e/menu@1.5.10/+esm';
+import Menu from 'https://cdn.jsdelivr.net/npm/@y14e/menu@1.6.0/+esm';
 // or
-import Menu from 'https://esm.unpkg.com/@y14e/menu@1.5.10';
+import Menu from 'https://esm.unpkg.com/@y14e/menu@1.6.0';
 ```
 
 ## Usage
@@ -84,6 +84,13 @@ new Menu(root);
 ```
 
 ## 📦 APIs
+
+### `isOpen`
+
+```ts
+menu.isOpen();
+// => boolean
+```
 
 ### `open`
 
