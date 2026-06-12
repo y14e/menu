@@ -244,21 +244,6 @@ export default class Menu {
     this.#initialize();
   }
 
-  isOpen(): boolean {
-    return this.#getTrigger()?.ariaExpanded === 'true';
-  }
-
-  open(): void;
-
-  /**
-   * @internal Internal open
-   */
-  open(_initialFocus?: 'first' | 'last'): void;
-
-  open(_initialFocus: 'first' | 'last' = 'first'): void {
-    this.#toggle(true, { initialFocus: _initialFocus });
-  }
-
   close(): void {
     this.#toggle(false);
   }
@@ -316,6 +301,21 @@ export default class Menu {
     this.#radioItemElements.length = 0;
     this.#arrowElement = null;
     this.#rootElement.removeAttribute('data-menu-initialized');
+  }
+
+  isOpen(): boolean {
+    return this.#getTrigger()?.ariaExpanded === 'true';
+  }
+
+  open(): void;
+
+  /**
+   * @internal Internal open
+   */
+  open(_initialFocus?: 'first' | 'last'): void;
+
+  open(_initialFocus: 'first' | 'last' = 'first'): void {
+    this.#toggle(true, { initialFocus: _initialFocus });
   }
 
   #initialize(): void {
