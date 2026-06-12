@@ -85,20 +85,6 @@ new Menu(root);
 
 ## 📦 APIs
 
-### `isOpen`
-
-```ts
-menu.isOpen();
-// => boolean
-```
-
-### `open`
-
-```ts
-menu.open();
-// => void
-```
-
 ### `close`
 
 ```ts
@@ -115,6 +101,20 @@ menu.destroy(force);
 // => Promise<void>
 //
 // force (optional): If true, skips waiting for animations to finish.
+```
+
+### `isOpen`
+
+```ts
+menu.isOpen();
+// => boolean
+```
+
+### `open`
+
+```ts
+menu.open();
+// => void
 ```
 
 ## Demo
