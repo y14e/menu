@@ -531,6 +531,7 @@ export default class Menu {
         break;
       case 'ArrowLeft':
       case 'ArrowRight':
+        this.#isMenubar && this.close();
         this.#dispatchTriggerKeyDown(key);
         break;
     }
@@ -717,7 +718,6 @@ export default class Menu {
   }
 
   #dispatchTriggerKeyDown(key: string): void {
-    this.#isMenubar && this.close();
     this.#getTrigger()?.dispatchEvent(new KeyboardEvent('keydown', { key }));
   }
 
