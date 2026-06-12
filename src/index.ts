@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.6.0
+ * @version 1.6.1
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -312,9 +312,9 @@ export default class Menu {
   /**
    * @internal Internal open
    */
-  open(_initialFocus?: 'first' | 'last'): void;
+  open(_initialFocus?: 'first' | 'last' | false): void;
 
-  open(_initialFocus: 'first' | 'last' = 'first'): void {
+  open(_initialFocus: 'first' | 'last' | false = 'first'): void {
     this.#toggle(true, { initialFocus: _initialFocus });
   }
 
@@ -443,7 +443,6 @@ export default class Menu {
       return;
     }
 
-    this.#resetTabIndex();
     this.close();
   };
 
@@ -457,7 +456,7 @@ export default class Menu {
 
     !this.#containsRoot(target) &&
       !this.#containsRoot(active) &&
-      this.#resetTabIndex(true);
+      this.#resetTabIndex();
   };
 
   #onRootFocusOut = (event: FocusEvent): void => {
@@ -467,7 +466,6 @@ export default class Menu {
       !(target instanceof HTMLElement) || // Not a type guard
       !this.#containsRoot(target)
     ) {
-      this.#resetTabIndex();
       this.close();
     }
   };
@@ -482,7 +480,17 @@ export default class Menu {
   };
 
   #onTriggerKeyDown = (event: KeyboardEvent): void => {
-    const { key } = event;
+    const { shiftKey, key } = event;
+
+    if (key === 'Tab' && ((!this.#triggerElement && shiftKey) || !shiftKey)) {
+      return;
+    }
+
+    if (shiftKey && key === 'Tab') {
+      this.close();
+      requestAnimationFrame(() => this.#focusTrigger());
+      return;
+    }
 
     if (
       !(this.#isSubmenu ? ['ArrowRight'] : ['ArrowUp', 'ArrowDown']).includes(
@@ -494,7 +502,12 @@ export default class Menu {
 
     event.preventDefault();
     event.stopPropagation();
-    this.open(key === 'ArrowUp' ? 'last' : 'first');
+
+    if (this.isOpen()) {
+      key === 'ArrowDown' && this.#itemElements.filter(isFocusable)[0]?.focus();
+    } else {
+      this.open(key === 'ArrowUp' ? 'last' : 'first');
+    }
   };
 
   #onListKeyDown = (event: KeyboardEvent): void => {
@@ -596,7 +609,7 @@ export default class Menu {
 
   #toggle(
     isOpen: boolean,
-    options: { initialFocus?: 'first' | 'last' } = {},
+    options: { initialFocus?: 'first' | 'last' | false } = {},
   ): void {
     const trigger = this.#getTrigger();
 
@@ -637,12 +650,14 @@ export default class Menu {
       style.setProperty('opacity', '0');
       this.#triggerElement && this.#updatePopover();
       const { initialFocus = 'first' } = options;
-      this.#itemElements
-        .filter(isFocusable)
-        .at(initialFocus === 'first' ? 0 : -1)
-        ?.focus();
+      initialFocus &&
+        this.#itemElements
+          .filter(isFocusable)
+          .at(initialFocus === 'first' ? 0 : -1)
+          ?.focus();
     } else {
       this.#clearSubmenuTimer();
+      this.#resetTabIndex();
       !this.#isMenubar && this.#focusTrigger();
     }
 
@@ -795,8 +810,8 @@ export default class Menu {
     };
   }
 
-  #resetTabIndex(isForce = false): void {
-    if (this.#triggerElement || isForce) {
+  #resetTabIndex(): void {
+    if (this.#triggerElement) {
       this.#itemElements.forEach((item) => {
         item.setAttribute('tabindex', '-1');
       });
