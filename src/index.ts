@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.5.5
+ * @version 1.5.6
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -506,20 +506,18 @@ export default class Menu {
       return;
     }
 
-    if (
-      ![
-        'Enter',
-        'Escape',
-        ' ',
-        'ArrowLeft',
-        ...(this.#isMenubar ? ['ArrowRight'] : []),
-      ].includes(key)
-    ) {
+    if (!['Enter', 'Escape', ' ', 'ArrowLeft', 'ArrowRight'].includes(key)) {
       return;
     }
 
     event.preventDefault();
     event.stopPropagation();
+
+    if (key === 'Escape' || (key === 'ArrowLeft' && this.#isSubmenu)) {
+      this.close();
+      return;
+    }
+
     const active = getActiveElement();
 
     if (!(active instanceof HTMLElement)) {
@@ -527,25 +525,14 @@ export default class Menu {
     }
 
     switch (key) {
-      case 'Tab':
-      case 'Escape':
-        this.close();
-        return;
-      case 'ArrowLeft':
-        if (this.#isMenubar) {
-          this.#closeAndMoveFocus('previous');
-        } else if (this.#isSubmenu && this.#triggerElement) {
-          this.close();
-        }
-
-        return;
-      case 'ArrowRight':
-        this.#closeAndMoveFocus('next');
-        return;
       case 'Enter':
       case ' ':
         active.click();
-        return;
+        break;
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        this.#dispatchTriggerKeyDown(key);
+        break;
     }
   };
 
@@ -722,21 +709,17 @@ export default class Menu {
     }
   }
 
-  #closeAndMoveFocus(direction: 'previous' | 'next'): void {
-    this.close();
-    requestAnimationFrame(() =>
-      this.#getTrigger()?.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: direction === 'previous' ? 'ArrowLeft' : 'ArrowRight',
-        }),
-      ),
-    );
-  }
-
   #containsRoot(element: HTMLElement): boolean {
     return (
       this.#rootElement.contains(element) ||
       !!this.#listElement?.contains(element)
+    );
+  }
+
+  #dispatchTriggerKeyDown(key: string): void {
+    this.#isMenubar && this.close();
+    requestAnimationFrame(() =>
+      this.#getTrigger()?.dispatchEvent(new KeyboardEvent('keydown', { key })),
     );
   }
 
