@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.6.1
+ * @version 1.6.2
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -325,9 +325,6 @@ export default class Menu {
       capture: true,
       signal,
     });
-    this.#rootElement.addEventListener('focusin', this.#onRootFocusIn, {
-      signal,
-    });
     this.#rootElement.addEventListener('focusout', this.#onRootFocusOut, {
       signal,
     });
@@ -368,11 +365,11 @@ export default class Menu {
       this.#triggerElement.addEventListener('click', this.#onTriggerClick, {
         signal,
       });
-      this.#triggerElement.addEventListener('keydown', this.#onTriggerKeyDown, {
+      trigger.addEventListener('keydown', this.#onTriggerKeyDown, {
         signal,
       });
       addTokenToAttribute(this.#listElement, 'aria-labelledby', trigger.id);
-      this.#buttons.push(new Button(this.#triggerElement));
+      this.#buttons.push(new Button(trigger));
     }
 
     this.#listElement.setAttribute('role', 'menu');
@@ -425,10 +422,10 @@ export default class Menu {
       item.addEventListener('click', this.#onRadioItemClick, { signal });
     });
 
-    this.#resetTabIndex();
     const { item, list } = this.#settings.selector;
     this.#cleanupRovingTabIndex = createRovingTabIndex(this.#listElement, {
       direction: 'vertical',
+      noMemory: true,
       selector: `${item}:not(:scope ${list} *, [data-menu-disabled])`,
       typeahead: true,
       wrap: true,
@@ -444,19 +441,6 @@ export default class Menu {
     }
 
     this.close();
-  };
-
-  #onRootFocusIn = (event: FocusEvent): void => {
-    const target = event.currentTarget;
-    const active = getActiveElement();
-
-    if (!(target instanceof HTMLElement) || !(active instanceof HTMLElement)) {
-      return;
-    }
-
-    !this.#containsRoot(target) &&
-      !this.#containsRoot(active) &&
-      this.#resetTabIndex();
   };
 
   #onRootFocusOut = (event: FocusEvent): void => {
@@ -480,15 +464,13 @@ export default class Menu {
   };
 
   #onTriggerKeyDown = (event: KeyboardEvent): void => {
-    const { shiftKey, key } = event;
-
-    if (key === 'Tab' && ((!this.#triggerElement && shiftKey) || !shiftKey)) {
+    if (this.#handleExitKeys(event)) {
       return;
     }
 
-    if (shiftKey && key === 'Tab') {
-      this.close();
-      requestAnimationFrame(() => this.#focusTrigger());
+    const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
+
+    if (altKey || ctrlKey || metaKey || shiftKey) {
       return;
     }
 
@@ -511,24 +493,20 @@ export default class Menu {
   };
 
   #onListKeyDown = (event: KeyboardEvent): void => {
-    const { shiftKey, key } = event;
-
-    if (key === 'Tab' && ((!this.#triggerElement && shiftKey) || !shiftKey)) {
+    if (this.#handleExitKeys(event, true)) {
       return;
     }
 
-    if (shiftKey && key === 'Tab') {
-      this.close();
-      requestAnimationFrame(() => this.#focusTrigger());
+    const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
+
+    if (altKey || ctrlKey || metaKey || shiftKey) {
       return;
     }
 
     if (
       ![
         'Enter',
-        'Escape',
         ' ',
-        ...(this.#isSubmenu ? ['ArrowLeft'] : []),
         ...(this.#isMenubar ? ['ArrowLeft', 'ArrowRight'] : []),
       ].includes(key)
     ) {
@@ -537,12 +515,6 @@ export default class Menu {
 
     event.preventDefault();
     event.stopPropagation();
-
-    if (key === 'Escape' || (this.#isSubmenu && key === 'ArrowLeft')) {
-      this.close();
-      return;
-    }
-
     const active = getActiveElement();
 
     if (!(active instanceof HTMLElement)) {
@@ -657,7 +629,6 @@ export default class Menu {
           ?.focus();
     } else {
       this.#clearSubmenuTimer();
-      this.#resetTabIndex();
       !this.#isMenubar && this.#focusTrigger();
     }
 
@@ -768,6 +739,33 @@ export default class Menu {
     return this.#externalTrigger ?? this.#triggerElement;
   }
 
+  #handleExitKeys(event: KeyboardEvent, isList: boolean = false): boolean {
+    const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
+
+    if ((shiftKey && key !== 'Tab') || altKey || ctrlKey || metaKey) {
+      return true;
+    }
+
+    if (key === 'Tab' && ((!this.#triggerElement && shiftKey) || !shiftKey)) {
+      return true;
+    }
+
+    if (shiftKey && key === 'Tab') {
+      this.close();
+      requestAnimationFrame(() => this.#focusTrigger());
+      return true;
+    }
+
+    if ((key === 'Escape' || (this.#isSubmenu && key === 'ArrowLeft')) && isList) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.close();
+      return true;
+    }
+
+    return false;
+  }
+
   #includesRoot(event: PointerEvent): boolean {
     const path = event.composedPath();
 
@@ -808,25 +806,6 @@ export default class Menu {
       },
       selector: { ...target.selector, ...(source.selector ?? {}) },
     };
-  }
-
-  #resetTabIndex(): void {
-    if (this.#triggerElement) {
-      this.#itemElements.forEach((item) => {
-        item.setAttribute('tabindex', '-1');
-      });
-    } else {
-      let isFound = false;
-
-      this.#itemElements.forEach((item) => {
-        if (!isFound && isFocusable(item)) {
-          isFound = true;
-          item.setAttribute('tabindex', '0');
-        } else {
-          item.setAttribute('tabindex', '-1');
-        }
-      });
-    }
   }
 
   #updatePopover(): void {
