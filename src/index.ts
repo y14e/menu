@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.6.2
+ * @version 1.6.3
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -202,12 +202,9 @@ export default class Menu {
 
     this.#itemElements.forEach((item) => {
       const role = item.role;
-
-      if (role === 'menuitemcheckbox') {
-        this.#checkboxItemElements.push(item);
-      } else if (role === 'menuitemradio') {
-        this.#radioItemElements.push(item);
-      }
+      role === 'menuitemcheckbox'
+        ? this.#checkboxItemElements.push(item)
+        : role === 'menuitemradio' && this.#radioItemElements.push(item);
     });
 
     this.#radioItemElements.forEach((item) => {
@@ -230,13 +227,8 @@ export default class Menu {
       this.#arrowElement.setAttribute('data-menu-arrow', '');
       this.#listElement.appendChild(this.#arrowElement);
       const index = settings.middleware.findIndex((m) => m.name === 'arrow');
-      const option = arrow({ element: this.#arrowElement });
-
-      if (index !== -1) {
-        settings.middleware.splice(index, 1);
-      }
-
-      settings.middleware.push(option);
+      index >= 0 && settings.middleware.splice(index, 1);
+      settings.middleware.push(arrow({ element: this.#arrowElement }));
     } else {
       this.#arrowElement = null;
     }
@@ -484,12 +476,10 @@ export default class Menu {
 
     event.preventDefault();
     event.stopPropagation();
-
-    if (this.isOpen()) {
-      key === 'ArrowDown' && this.#itemElements.filter(isFocusable)[0]?.focus();
-    } else {
-      this.open(key === 'ArrowUp' ? 'last' : 'first');
-    }
+    this.isOpen()
+      ? key === 'ArrowDown' &&
+        this.#itemElements.filter(isFocusable)[0]?.focus()
+      : this.open(key === 'ArrowUp' ? 'last' : 'first');
   };
 
   #onListKeyDown = (event: KeyboardEvent): void => {
@@ -687,11 +677,10 @@ export default class Menu {
             style.removeProperty(name);
           });
 
-          if (this.#arrowElement) {
+          this.#arrowElement &&
             ['left', 'top', 'rotate'].forEach((name) => {
               this.#arrowElement?.style.removeProperty(name);
             });
-          }
         }
 
         style.removeProperty('opacity');
@@ -756,7 +745,10 @@ export default class Menu {
       return true;
     }
 
-    if ((key === 'Escape' || (this.#isSubmenu && key === 'ArrowLeft')) && isList) {
+    if (
+      (key === 'Escape' || (this.#isSubmenu && key === 'ArrowLeft')) &&
+      isList
+    ) {
       event.preventDefault();
       event.stopPropagation();
       this.close();
@@ -843,8 +835,7 @@ export default class Menu {
           listStyle.setProperty('left', `${listX}px`);
           listStyle.setProperty('top', `${listY}px`);
           this.#listElement.setAttribute('data-menu-placement', placement);
-
-          if (this.#settings.popover.transformOrigin) {
+          this.#settings.popover.transformOrigin &&
             listStyle.setProperty(
               'transform-origin',
               {
@@ -862,7 +853,6 @@ export default class Menu {
                 'left-end': '100% 100%',
               }[placement],
             );
-          }
 
           // Skip if not in arrow mode
           if (!this.#arrowElement) {
