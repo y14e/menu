@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.6.10
+ * @version 1.6.11
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -68,6 +68,7 @@ interface InternalOptions {
   readonly isPortal?: boolean;
   readonly isSubmenu?: boolean;
   readonly popoverRef?: HTMLElement | null;
+  readonly restoreFocus?: boolean;
 }
 
 type DeepRequired<T> = T extends (...args: unknown[]) => unknown
@@ -442,7 +443,7 @@ export default class Menu {
       return;
     }
 
-    this.#toggle(false);
+    this.#toggle(false, { restoreFocus: false });
   };
 
   #onRootFocusOut = (event: FocusEvent): void => {
@@ -452,7 +453,7 @@ export default class Menu {
       !(target instanceof HTMLElement) || // Not a type guard
       !this.#containsRoot(target)
     ) {
-      this.#toggle(false);
+      this.#toggle(false, { restoreFocus: false });
     }
   };
 
@@ -462,7 +463,7 @@ export default class Menu {
       this.#isSubmenu
         ? event.currentTarget === this.#triggerElement
         : this.#getTrigger()?.ariaExpanded !== 'true',
-      { initialFocus: 'first' },
+      { initialFocus: 'first', restoreFocus: false },
     );
   };
 
@@ -595,7 +596,10 @@ export default class Menu {
 
   #toggle(
     isOpen: boolean,
-    options: { initialFocus?: 'first' | 'last' | false } = {},
+    options: {
+      initialFocus?: 'first' | 'last' | false;
+      restoreFocus?: boolean;
+    } = {},
   ): void {
     const trigger = this.#getTrigger();
 
@@ -604,6 +608,7 @@ export default class Menu {
     }
 
     trigger?.setAttribute('aria-expanded', String(isOpen));
+    const { initialFocus = false, restoreFocus = true } = options;
 
     if (isOpen) {
       Menu.#menus
@@ -641,7 +646,6 @@ export default class Menu {
       style.setProperty('display', 'block');
       style.setProperty('opacity', '0');
       this.#triggerElement && this.#updatePopover();
-      const { initialFocus = false } = options;
       initialFocus &&
         this.#itemElements
           .filter(isFocusable)
@@ -649,7 +653,7 @@ export default class Menu {
           ?.focus();
     } else {
       this.#clearSubmenuTimer();
-      this.#focusTrigger();
+      restoreFocus && this.#focusTrigger();
     }
 
     // Skip if not in popover mode
@@ -678,11 +682,9 @@ export default class Menu {
     );
 
     const cleanupAnimation = (): void => {
-      if (animationId !== this.#animationId) {
-        return;
+      if (animationId === this.#animationId) {
+        this.#animation = null;
       }
-
-      this.#animation = null;
     };
 
     const { signal } = this.#controller ?? new AbortController();
