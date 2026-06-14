@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.6.11
+ * @version 1.7.0
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -364,12 +364,16 @@ export default class Menu {
         trigger.style.setProperty('pointer-events', 'none');
       }
 
-      this.#triggerElement.addEventListener('click', this.#onTriggerClick, {
-        signal,
-      });
       trigger.addEventListener('keydown', this.#onTriggerKeyDown, {
         signal,
       });
+      this.#triggerElement.addEventListener(
+        'pointerdown',
+        this.#onTriggerPointerDown,
+        {
+          signal,
+        },
+      );
       addTokenToAttribute(this.#listElement, 'aria-labelledby', trigger.id);
       this.#buttons.push(new Button(trigger));
     }
@@ -457,16 +461,6 @@ export default class Menu {
     }
   };
 
-  #onTriggerClick = (event: MouseEvent): void => {
-    event.preventDefault();
-    this.#toggle(
-      this.#isSubmenu
-        ? event.currentTarget === this.#triggerElement
-        : this.#getTrigger()?.ariaExpanded !== 'true',
-      { initialFocus: 'first', restoreFocus: false },
-    );
-  };
-
   #onTriggerKeyDown = (event: KeyboardEvent): void => {
     if (this.#handleExitKeys(event)) {
       return;
@@ -503,6 +497,22 @@ export default class Menu {
       : this.#toggle(true, {
           initialFocus: isArrowUp ? 'last' : 'first',
         });
+  };
+
+  #onTriggerPointerDown = (event: MouseEvent): void => {
+    event.preventDefault();
+    const trigger = this.#getTrigger();
+    this.#toggle(
+      this.#isSubmenu
+        ? event.currentTarget === this.#triggerElement
+        : trigger?.ariaExpanded !== 'true',
+      { initialFocus: false },
+    );
+
+    if (trigger) {
+      trigger.style.setProperty('outline', '0');
+      trigger.focus();
+    }
   };
 
   #onListKeyDown = (event: KeyboardEvent): void => {
@@ -653,6 +663,7 @@ export default class Menu {
           ?.focus();
     } else {
       this.#clearSubmenuTimer();
+      trigger?.style.removeProperty('outline');
       restoreFocus && this.#focusTrigger();
     }
 
