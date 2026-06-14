@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.6.7
+ * @version 1.6.8
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -470,10 +470,16 @@ export default class Menu {
     }
 
     if (
-      !(this.#isSubmenu ? ['ArrowRight'] : ['ArrowUp', 'ArrowDown']).includes(
-        key,
-      )
+      ![
+        'Escape',
+        ...(this.#isSubmenu ? ['ArrowRight'] : ['ArrowUp', 'ArrowDown']),
+      ].includes(key)
     ) {
+      return;
+    }
+
+    if (key === 'Escape') {
+      this.#closeAndFocusTrigger();
       return;
     }
 
@@ -504,6 +510,7 @@ export default class Menu {
     if (
       ![
         'Enter',
+        'Escape',
         ' ',
         ...(this.#isMenubar ? ['ArrowLeft', 'ArrowRight'] : []),
       ].includes(key)
@@ -524,6 +531,7 @@ export default class Menu {
       case ' ':
         active.click();
         break;
+      case 'Escape':
       case 'ArrowLeft':
       case 'ArrowRight':
         this.#dispatchTriggerKeyDown(key);
@@ -748,10 +756,9 @@ export default class Menu {
       return true;
     }
 
-    const shouldPrevent =
-      (key === 'Escape' || (this.#isSubmenu && key === 'ArrowLeft')) && isList;
+    const shouldPrevent = this.#isSubmenu && key === 'ArrowLeft' && isList;
 
-    if ((shiftKey && key === 'Tab') || shouldPrevent) {
+    if (shiftKey && key === 'Tab' || shouldPrevent) {
       if (shouldPrevent) {
         event.preventDefault();
         event.stopPropagation();
