@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.6.3
+ * @version 1.6.4
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -226,9 +226,10 @@ export default class Menu {
       this.#arrowElement = document.createElement('div');
       this.#arrowElement.setAttribute('data-menu-arrow', '');
       this.#listElement.appendChild(this.#arrowElement);
-      const index = settings.middleware.findIndex((m) => m.name === 'arrow');
-      index >= 0 && settings.middleware.splice(index, 1);
-      settings.middleware.push(arrow({ element: this.#arrowElement }));
+      const middleware = settings.middleware;
+      const index = middleware.findIndex((m) => m.name === 'arrow');
+      index >= 0 && middleware.splice(index, 1);
+      middleware.push(arrow({ element: this.#arrowElement }));
     } else {
       this.#arrowElement = null;
     }
@@ -306,7 +307,7 @@ export default class Menu {
    */
   open(_initialFocus?: 'first' | 'last' | false): void;
 
-  open(_initialFocus: 'first' | 'last' | false = 'first'): void {
+  open(_initialFocus: 'first' | 'last' | false = false): void {
     this.#toggle(true, { initialFocus: _initialFocus });
   }
 
@@ -418,6 +419,7 @@ export default class Menu {
     this.#cleanupRovingTabIndex = createRovingTabIndex(this.#listElement, {
       direction: 'vertical',
       noMemory: true,
+      noStart: true,
       selector: `${item}:not(:scope ${list} *, [data-menu-disabled])`,
       typeahead: true,
       wrap: true,
@@ -432,7 +434,7 @@ export default class Menu {
       return;
     }
 
-    this.close();
+    this.#toggle(false);
   };
 
   #onRootFocusOut = (event: FocusEvent): void => {
@@ -442,7 +444,7 @@ export default class Menu {
       !(target instanceof HTMLElement) || // Not a type guard
       !this.#containsRoot(target)
     ) {
-      this.close();
+      this.#toggle(false);
     }
   };
 
@@ -452,6 +454,7 @@ export default class Menu {
       this.#isSubmenu
         ? event.currentTarget === this.#triggerElement
         : this.#getTrigger()?.ariaExpanded !== 'true',
+      { initialFocus: 'first' },
     );
   };
 
@@ -479,7 +482,9 @@ export default class Menu {
     this.isOpen()
       ? key === 'ArrowDown' &&
         this.#itemElements.filter(isFocusable)[0]?.focus()
-      : this.open(key === 'ArrowUp' ? 'last' : 'first');
+      : this.#toggle(true, {
+          initialFocus: key === 'ArrowUp' ? 'last' : 'first',
+        });
   };
 
   #onListKeyDown = (event: KeyboardEvent): void => {
@@ -585,7 +590,7 @@ export default class Menu {
       Menu.#menus
         .filter((m) => !m.#containsRoot(this.#rootElement))
         .forEach((menu) => {
-          menu.close();
+          menu.#toggle(false);
         });
 
       if (!this.#listElement) {
@@ -611,7 +616,7 @@ export default class Menu {
       style.setProperty('display', 'block');
       style.setProperty('opacity', '0');
       this.#triggerElement && this.#updatePopover();
-      const { initialFocus = 'first' } = options;
+      const { initialFocus = false } = options;
       initialFocus &&
         this.#itemElements
           .filter(isFocusable)
@@ -740,7 +745,7 @@ export default class Menu {
     }
 
     if (shiftKey && key === 'Tab') {
-      this.close();
+      this.#toggle(false);
       requestAnimationFrame(() => this.#focusTrigger());
       return true;
     }
@@ -751,7 +756,7 @@ export default class Menu {
     ) {
       event.preventDefault();
       event.stopPropagation();
-      this.close();
+      this.#toggle(false);
       return true;
     }
 
