@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.6.5
+ * @version 1.6.6
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -419,7 +419,7 @@ export default class Menu {
     this.#cleanupRovingTabIndex = createRovingTabIndex(this.#listElement, {
       direction: 'vertical',
       noMemory: true,
-      noStart: true,
+      noStart: !!this.#triggerElement,
       selector: `${item}:not(:scope ${list} *, [data-menu-disabled])`,
       typeahead: true,
       wrap: true,
@@ -479,11 +479,14 @@ export default class Menu {
 
     event.preventDefault();
     event.stopPropagation();
+    const isArrowUp = key === 'ArrowUp';
     this.isOpen()
-      ? key === 'ArrowDown' &&
-        this.#itemElements.filter(isFocusable)[0]?.focus()
+      ? this.#itemElements
+          .filter(isFocusable)
+          .at(isArrowUp ? -1 : 0)
+          ?.focus()
       : this.#toggle(true, {
-          initialFocus: key === 'ArrowUp' ? 'last' : 'first',
+          initialFocus: isArrowUp ? 'last' : 'first',
         });
   };
 
@@ -701,6 +704,11 @@ export default class Menu {
     }
   }
 
+  #closeAndFocusTrigger(): void {
+    this.#toggle(false);
+    requestAnimationFrame(() => this.#focusTrigger());
+  }
+
   #containsRoot(element: HTMLElement): boolean {
     return (
       this.#rootElement.contains(element) ||
@@ -745,8 +753,7 @@ export default class Menu {
     }
 
     if (shiftKey && key === 'Tab') {
-      this.#toggle(false);
-      requestAnimationFrame(() => this.#focusTrigger());
+      this.#closeAndFocusTrigger();
       return true;
     }
 
@@ -756,7 +763,7 @@ export default class Menu {
     ) {
       event.preventDefault();
       event.stopPropagation();
-      this.#toggle(false);
+      this.#closeAndFocusTrigger();
       return true;
     }
 
