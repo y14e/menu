@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.6.9
+ * @version 1.6.10
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -129,7 +129,9 @@ export default class Menu {
   #cleanupPopover: (() => void) | null = null;
   #cleanupPortal: (() => void) | null = null;
   #cleanupRovingTabIndex: (() => void) | null = null;
+  #timers: number[] = [];
   #animation: Animation | null = null;
+  #animationId = 0;
   #buttons: Button[] = [];
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
@@ -255,6 +257,12 @@ export default class Menu {
     this.#cleanupPortal = null;
     this.#cleanupPopover?.();
     this.#cleanupPopover = null;
+
+    this.#timers.forEach((timer) => {
+      cancelAnimationFrame(timer);
+    });
+
+    this.#timers.length = 0;
     this.#clearSubmenuTimer();
 
     this.#buttons.forEach((button) => {
@@ -616,10 +624,16 @@ export default class Menu {
           this.#cleanupPortal = createPortal(this.#listElement);
         }
 
-        requestAnimationFrame(() => style.removeProperty('position'));
+        const timer = this.#timers[0];
+        timer && cancelAnimationFrame(timer);
+        this.#timers[0] = requestAnimationFrame(() =>
+          style.removeProperty('position'),
+        );
       }
 
-      requestAnimationFrame(() =>
+      const timer = this.#timers[1];
+      timer && cancelAnimationFrame(timer);
+      this.#timers[1] = requestAnimationFrame(() =>
         this.#listElement?.setAttribute('data-menu-open', ''),
       );
 
@@ -656,6 +670,7 @@ export default class Menu {
     const opacity = getComputedStyle(this.#listElement).getPropertyValue(
       'opacity',
     );
+    const animationId = ++this.#animationId;
     this.#animation?.cancel();
     this.#animation = this.#listElement.animate(
       { opacity: isOpen ? [opacity, '1'] : [opacity, '0'] },
@@ -663,6 +678,10 @@ export default class Menu {
     );
 
     const cleanupAnimation = (): void => {
+      if (animationId !== this.#animationId) {
+        return;
+      }
+
       this.#animation = null;
     };
 
@@ -675,6 +694,10 @@ export default class Menu {
     this.#animation.addEventListener(
       'finish',
       () => {
+        if (animationId !== this.#animationId) {
+          return;
+        }
+
         cleanupAnimation();
 
         if (!this.#listElement) {
@@ -714,7 +737,9 @@ export default class Menu {
 
   #closeAndFocusTrigger(): void {
     this.#toggle(false);
-    requestAnimationFrame(() => this.#focusTrigger());
+    const timer = this.#timers[2];
+    timer && cancelAnimationFrame(timer);
+    this.#timers[2] = requestAnimationFrame(() => this.#focusTrigger());
   }
 
   #containsRoot(element: HTMLElement): boolean {
