@@ -71,7 +71,7 @@ interface MenuPopoverOptions {
 Override the global default settings applied to all menu instances.
 
 ```ts
-import Menu from './menu';
+import Menu from '@y14e/menu';
 
 Menu.defaults = {
   delay: 500,
