@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.6.6
+ * @version 1.6.7
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -463,9 +463,9 @@ export default class Menu {
       return;
     }
 
-    const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
+    const { key, shiftKey } = event;
 
-    if (altKey || ctrlKey || metaKey || shiftKey) {
+    if (shiftKey) {
       return;
     }
 
@@ -495,9 +495,9 @@ export default class Menu {
       return;
     }
 
-    const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
+    const { key, shiftKey } = event;
 
-    if (altKey || ctrlKey || metaKey || shiftKey) {
+    if (shiftKey) {
       return;
     }
 
@@ -627,7 +627,7 @@ export default class Menu {
           ?.focus();
     } else {
       this.#clearSubmenuTimer();
-      !this.#isMenubar && this.#focusTrigger();
+      this.#focusTrigger();
     }
 
     // Skip if not in popover mode
@@ -748,21 +748,15 @@ export default class Menu {
       return true;
     }
 
-    if (key === 'Tab' && ((!this.#triggerElement && shiftKey) || !shiftKey)) {
-      return true;
-    }
+    const shouldPrevent =
+      (key === 'Escape' || (this.#isSubmenu && key === 'ArrowLeft')) && isList;
 
-    if (shiftKey && key === 'Tab') {
-      this.#closeAndFocusTrigger();
-      return true;
-    }
+    if ((shiftKey && key === 'Tab') || shouldPrevent) {
+      if (shouldPrevent) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
 
-    if (
-      (key === 'Escape' || (this.#isSubmenu && key === 'ArrowLeft')) &&
-      isList
-    ) {
-      event.preventDefault();
-      event.stopPropagation();
       this.#closeAndFocusTrigger();
       return true;
     }
