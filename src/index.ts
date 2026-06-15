@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.7.4
+ * @version 1.7.5
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -28,6 +28,7 @@ import {
   restoreAttributes,
   saveAttributes,
 } from '@y14e/attributes-utils';
+import Button from '@y14e/button';
 import { createPortal } from '@y14e/portal';
 import { createRovingTabIndex } from '@y14e/roving-tabindex';
 
@@ -131,6 +132,7 @@ export default class Menu {
   #cleanupRovingTabIndex: (() => void) | null = null;
   #timers: number[] = [];
   #animation: Animation | null = null;
+  #buttons: Button[] = [];
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
   #isDestroyed = false;
@@ -262,6 +264,12 @@ export default class Menu {
 
     this.#timers.length = 0;
     this.#clearSubmenuTimer();
+
+    this.#buttons.forEach((button) => {
+      button.destroy();
+    });
+
+    this.#buttons.length = 0;
     Menu.#menus = Menu.#menus.filter((menu) => menu !== this);
     this.#submenus &&
       (await Promise.all(this.#submenus.map((submenu) => submenu.destroy())));
@@ -358,14 +366,11 @@ export default class Menu {
       trigger.addEventListener('keydown', this.#onTriggerKeyDown, {
         signal,
       });
-      this.#triggerElement.addEventListener(
-        'pointerdown',
-        this.#onTriggerPointerDown,
-        {
-          signal,
-        },
-      );
+      this.#triggerElement.addEventListener('click', this.#onTriggerClick, {
+        signal,
+      });
       addTokenToAttribute(this.#listElement, 'aria-labelledby', trigger.id);
+      this.#buttons.push(new Button(trigger));
     }
 
     this.#listElement.setAttribute('role', 'menu');
@@ -451,6 +456,18 @@ export default class Menu {
     }
   };
 
+  #onTriggerClick = (event: MouseEvent): void => {
+    event.preventDefault();
+    const trigger = this.#getTrigger();
+    this.#toggle(
+      this.#isSubmenu
+        ? event.currentTarget === this.#triggerElement
+        : trigger?.ariaExpanded !== 'true',
+      { initialFocus: false },
+    );
+    trigger?.focus({ focusVisible: false });
+  };
+
   #onTriggerKeyDown = (event: KeyboardEvent): void => {
     if (this.#handleExitKeys(event)) {
       return;
@@ -464,9 +481,7 @@ export default class Menu {
 
     if (
       ![
-        'Enter',
         'Escape',
-        ' ',
         ...(this.#isSubmenu ? ['ArrowRight'] : ['ArrowUp', 'ArrowDown']),
       ].includes(key)
     ) {
@@ -477,10 +492,6 @@ export default class Menu {
     event.stopPropagation();
 
     switch (key) {
-      case 'Enter':
-      case ' ':
-        this.#triggerElement?.dispatchEvent(new PointerEvent('pointerdown'));
-        break;
       case 'Escape':
         this.#closeAndFocusTrigger();
         break;
@@ -499,18 +510,6 @@ export default class Menu {
         break;
       }
     }
-  };
-
-  #onTriggerPointerDown = (event: MouseEvent): void => {
-    event.preventDefault();
-    const trigger = this.#getTrigger();
-    this.#toggle(
-      this.#isSubmenu
-        ? event.currentTarget === this.#triggerElement
-        : trigger?.ariaExpanded !== 'true',
-      { initialFocus: false },
-    );
-    trigger?.focus({ focusVisible: false });
   };
 
   #onListKeyDown = (event: KeyboardEvent): void => {
