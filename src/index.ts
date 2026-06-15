@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.7.2
+ * @version 1.7.3
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -132,7 +132,6 @@ export default class Menu {
   #cleanupRovingTabIndex: (() => void) | null = null;
   #timers: number[] = [];
   #animation: Animation | null = null;
-  #animationId = 0;
   #buttons: Button[] = [];
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
@@ -433,7 +432,6 @@ export default class Menu {
       direction: 'vertical',
       noMemory: true,
       noStart: !!this.#triggerElement,
-      noStopPropagation: true,
       selector: `${item}:not(:scope ${list} *, [data-menu-disabled])`,
       typeahead: true,
       wrap: true,
@@ -691,15 +689,15 @@ export default class Menu {
     const opacity = getComputedStyle(this.#listElement).getPropertyValue(
       'opacity',
     );
-    const animationId = ++this.#animationId;
     this.#animation?.cancel();
-    this.#animation = this.#listElement.animate(
+    const animation = this.#listElement.animate(
       { opacity: isOpen ? [opacity, '1'] : [opacity, '0'] },
       { duration: this.#settings.animation.duration, easing: 'ease' },
     );
+    this.#animation = animation;
 
     const cleanupAnimation = (): void => {
-      if (animationId === this.#animationId) {
+      if (this.#animation === animation) {
         this.#animation = null;
       }
     };
@@ -713,7 +711,7 @@ export default class Menu {
     this.#animation.addEventListener(
       'finish',
       () => {
-        if (animationId !== this.#animationId) {
+        if (this.#animation !== animation) {
           return;
         }
 
