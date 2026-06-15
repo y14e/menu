@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.7.3
+ * @version 1.7.4
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -28,7 +28,6 @@ import {
   restoreAttributes,
   saveAttributes,
 } from '@y14e/attributes-utils';
-import Button from '@y14e/button';
 import { createPortal } from '@y14e/portal';
 import { createRovingTabIndex } from '@y14e/roving-tabindex';
 
@@ -132,7 +131,6 @@ export default class Menu {
   #cleanupRovingTabIndex: (() => void) | null = null;
   #timers: number[] = [];
   #animation: Animation | null = null;
-  #buttons: Button[] = [];
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
   #isDestroyed = false;
@@ -264,12 +262,6 @@ export default class Menu {
 
     this.#timers.length = 0;
     this.#clearSubmenuTimer();
-
-    this.#buttons.forEach((button) => {
-      button.destroy();
-    });
-
-    this.#buttons.length = 0;
     Menu.#menus = Menu.#menus.filter((menu) => menu !== this);
     this.#submenus &&
       (await Promise.all(this.#submenus.map((submenu) => submenu.destroy())));
@@ -374,7 +366,6 @@ export default class Menu {
         },
       );
       addTokenToAttribute(this.#listElement, 'aria-labelledby', trigger.id);
-      this.#buttons.push(new Button(trigger));
     }
 
     this.#listElement.setAttribute('role', 'menu');
@@ -473,29 +464,41 @@ export default class Menu {
 
     if (
       ![
+        'Enter',
         'Escape',
+        ' ',
         ...(this.#isSubmenu ? ['ArrowRight'] : ['ArrowUp', 'ArrowDown']),
       ].includes(key)
     ) {
       return;
     }
 
-    if (key === 'Escape') {
-      this.#closeAndFocusTrigger();
-      return;
-    }
-
     event.preventDefault();
     event.stopPropagation();
-    const isArrowUp = key === 'ArrowUp';
-    this.isOpen()
-      ? this.#itemElements
-          .filter(isFocusable)
-          .at(isArrowUp ? -1 : 0)
-          ?.focus()
-      : this.#toggle(true, {
-          initialFocus: isArrowUp ? 'last' : 'first',
-        });
+
+    switch (key) {
+      case 'Enter':
+      case ' ':
+        this.#triggerElement?.dispatchEvent(new PointerEvent('pointerdown'));
+        break;
+      case 'Escape':
+        this.#closeAndFocusTrigger();
+        break;
+      case 'ArrowUp':
+      case 'ArrowRight':
+      case 'ArrowDown': {
+        const isArrowUp = key === 'ArrowUp';
+        this.isOpen()
+          ? this.#itemElements
+              .filter(isFocusable)
+              .at(isArrowUp ? -1 : 0)
+              ?.focus()
+          : this.#toggle(true, {
+              initialFocus: isArrowUp ? 'last' : 'first',
+            });
+        break;
+      }
+    }
   };
 
   #onTriggerPointerDown = (event: MouseEvent): void => {
@@ -507,18 +510,10 @@ export default class Menu {
         : trigger?.ariaExpanded !== 'true',
       { initialFocus: false },
     );
-
-    if (trigger) {
-      trigger.style.setProperty('outline', '0');
-      trigger.focus();
-    }
+    trigger?.focus({ focusVisible: false });
   };
 
   #onListKeyDown = (event: KeyboardEvent): void => {
-    this.#itemElements.forEach((item) => {
-      item.style.removeProperty('outline');
-    });
-
     if (this.#handleExitKeys(event, true)) {
       return;
     }
@@ -574,8 +569,7 @@ export default class Menu {
         submenu.#toggle(submenu.#triggerElement === item);
       });
 
-      item.style.setProperty('outline', '0');
-      item.focus();
+      item.focus({ focusVisible: false });
     }, this.#settings.delay);
   };
 
@@ -667,7 +661,6 @@ export default class Menu {
           ?.focus();
     } else {
       this.#clearSubmenuTimer();
-      trigger?.style.removeProperty('outline');
       restoreFocus && this.#focusTrigger();
     }
 
