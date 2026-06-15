@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.7.6
+ * @version 1.7.7
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -479,37 +479,30 @@ export default class Menu {
       return;
     }
 
+    if (key === 'Escape') {
+      this.#toggle(false);
+      return;
+    }
+
     if (
-      ![
-        'Escape',
-        ...(this.#isSubmenu ? ['ArrowRight'] : ['ArrowUp', 'ArrowDown']),
-      ].includes(key)
+      !(this.#isSubmenu ? ['ArrowRight'] : ['ArrowUp', 'ArrowDown']).includes(
+        key,
+      )
     ) {
       return;
     }
 
     event.preventDefault();
     event.stopPropagation();
-
-    switch (key) {
-      case 'Escape':
-        this.#toggle(false);
-        break;
-      case 'ArrowUp':
-      case 'ArrowRight':
-      case 'ArrowDown': {
-        const isArrowUp = key === 'ArrowUp';
-        this.isOpen()
-          ? this.#itemElements
-              .filter(isFocusable)
-              .at(isArrowUp ? -1 : 0)
-              ?.focus()
-          : this.#toggle(true, {
-              initialFocus: isArrowUp ? 'last' : 'first',
-            });
-        break;
-      }
-    }
+    const isArrowUp = key === 'ArrowUp';
+    this.isOpen()
+      ? this.#itemElements
+          .filter(isFocusable)
+          .at(isArrowUp ? -1 : 0)
+          ?.focus()
+      : this.#toggle(true, {
+          initialFocus: isArrowUp ? 'last' : 'first',
+        });
   };
 
   #onListKeyDown = (event: KeyboardEvent): void => {
