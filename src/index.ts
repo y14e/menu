@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.7.9
+ * @version 1.7.10
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -329,13 +329,21 @@ export default class Menu {
   #initialize(): void {
     this.#controller = new AbortController();
     const { signal } = this.#controller;
-    document.addEventListener('pointerdown', this.#onOutsidePointerDown, {
-      capture: true,
-      signal,
-    });
-    this.#rootElement.addEventListener('focusout', this.#onRootFocusOut, {
-      signal,
-    });
+    document.addEventListener(
+      'pointerdown',
+      this.#_internal_onOutsidePointerDown,
+      {
+        capture: true,
+        signal,
+      },
+    );
+    this.#rootElement.addEventListener(
+      'focusout',
+      this.#_internal_onRootFocusOut,
+      {
+        signal,
+      },
+    );
 
     if (!this.#listElement) {
       return;
@@ -444,23 +452,29 @@ export default class Menu {
       this.#rootElement.setAttribute('data-menu-initialized', '');
   }
 
-  #onOutsidePointerDown = (event: PointerEvent): void => {
-    if (!this.#triggerElement || this.#isInsideEvent(event)) {
-      return;
+  #_internal_onOutsidePointerDown = (event: PointerEvent): void => {
+    if (this.#triggerElement && !this.#isInsideEvent(event)) {
+      this.#onOutsidePointerDown();
     }
+  };
 
+  #onOutsidePointerDown = (): void => {
     this.#toggle(false, { restoreFocus: false });
   };
 
-  #onRootFocusOut = (event: FocusEvent): void => {
+  #_internal_onRootFocusOut = (event: FocusEvent): void => {
     const target = event.relatedTarget;
 
     if (
       !(target instanceof HTMLElement) || // Not a type guard
       !this.#containsRoot(target)
     ) {
-      this.#toggle(false, { restoreFocus: false });
+      !this.#isInsideEvent(event) && this.#onRootFocusOut();
     }
+  };
+
+  #onRootFocusOut = (): void => {
+    this.#toggle(false, { restoreFocus: false });
   };
 
   #onTriggerClick = (event: MouseEvent): void => {
