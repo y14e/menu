@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 2.0.0
+ * @version 2.0.1
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -503,15 +503,15 @@ export default class Menu {
       case 'ArrowUp':
       case 'ArrowDown':
         shouldPrevent = true;
-        this.#toggle(true, {
-          initialFocus: key === 'ArrowUp' ? 'last' : 'first',
-        });
+        this.#toggle(true);
+        this.#itemElements
+          .filter(isFocusable)
+          .at(key === 'ArrowUp' ? -1 : 0)
+          ?.focus();
         break;
     }
 
-    if (shouldPrevent) {
-      event.preventDefault();
-    }
+    shouldPrevent && event.preventDefault();
   };
 
   #onListKeyDown = (event: KeyboardEvent): void => {
@@ -521,11 +521,6 @@ export default class Menu {
       return;
     }
 
-    if (!['Tab', 'Escape', 'ArrowLeft', 'ArrowRight'].includes(key)) {
-      return;
-    }
-
-    let shouldPrevent = false;
     const item = event.target;
 
     if (!(item instanceof HTMLElement)) {
@@ -534,33 +529,37 @@ export default class Menu {
 
     const isBubbling = this.#itemElements.indexOf(item) === -1;
 
+    if (
+      ![
+        'Tab',
+        ...(!isBubbling ? ['Escape', 'ArrowLeft', 'ArrowRight'] : []),
+      ].includes(key)
+    ) {
+      return;
+    }
+
+    let shouldPrevent = false;
+
     switch (key) {
       case 'Tab':
         this.#toggle(false, { restoreFocus: shiftKey });
         break;
       case 'Escape':
-        if (!isBubbling) {
-          shouldPrevent = true;
-          this.#toggle(false, { restoreFocus: true });
-        }
-
+        shouldPrevent = true;
+        this.#toggle(false, { restoreFocus: true });
         break;
       case 'ArrowLeft':
-        if (!isBubbling && this.#isSubmenu) {
+        if (this.#isSubmenu) {
           shouldPrevent = true;
           this.#toggle(false, { restoreFocus: true });
         }
 
         break;
       case 'ArrowRight':
-        if (!isBubbling) {
-          shouldPrevent = true;
-        }
+        shouldPrevent = true;
     }
 
-    if (shouldPrevent) {
-      event.preventDefault();
-    }
+    shouldPrevent && event.preventDefault();
 
     // Dead end: Menubar left/right arrow key navigation
     if (
