@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 1.7.11
+ * @version 2.0.0
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -246,7 +246,7 @@ export default class Menu {
    */
   close(_restoreFocus?: boolean): void;
 
-  close(_restoreFocus: boolean = true): void {
+  close(_restoreFocus: boolean = false): void {
     this.#toggle(false, { restoreFocus: _restoreFocus });
   }
 
@@ -337,13 +337,6 @@ export default class Menu {
         signal,
       },
     );
-    this.#rootElement.addEventListener(
-      'focusout',
-      this.#_internal_onRootFocusOut,
-      {
-        signal,
-      },
-    );
 
     if (!this.#listElement) {
       return;
@@ -403,6 +396,7 @@ export default class Menu {
 
     this.#itemElements.forEach((item) => {
       const parent = item.parentElement;
+      const isDisabled = item.hasAttribute('disabled') || item.tabIndex < 0;
 
       if (parent?.querySelector(this.#settings.selector.list)) {
         this.#submenus.push(
@@ -411,7 +405,7 @@ export default class Menu {
             isSubmenu: true,
           }),
         );
-      } else if (item.hasAttribute('disabled') || item.tabIndex < 0) {
+      } else if (isDisabled) {
         item.setAttribute('aria-disabled', 'true');
         item.setAttribute('data-menu-disabled', '');
         item.style.setProperty('pointer-events', 'none');
@@ -426,6 +420,9 @@ export default class Menu {
       item.addEventListener('pointerleave', this.#onItemPointerLeave, {
         signal,
       });
+      !isDisabled &&
+        !item.hasAttribute('data-button-initialized') &&
+        this.#buttons.push(new Button(item));
     });
 
     this.#checkboxItemElements.forEach((item) => {
@@ -459,113 +456,120 @@ export default class Menu {
   };
 
   #onOutsidePointerDown = (): void => {
-    this.#toggle(false, { restoreFocus: false });
-  };
-
-  #_internal_onRootFocusOut = (event: FocusEvent): void => {
-    const target = event.relatedTarget;
-
-    if (
-      !(target instanceof HTMLElement) || // Not a type guard
-      !this.#containsRoot(target)
-    ) {
-      !this.#isInsideEvent(event) && this.#onRootFocusOut();
-    }
-  };
-
-  #onRootFocusOut = (): void => {
-    this.#toggle(false, { restoreFocus: false });
+    this.#toggle(false);
   };
 
   #onTriggerClick = (event: MouseEvent): void => {
     event.preventDefault();
-    const trigger = this.#getTrigger();
     this.#toggle(
       this.#isSubmenu
         ? event.currentTarget === this.#triggerElement
-        : trigger?.ariaExpanded !== 'true',
-      { initialFocus: false },
+        : !this.isOpen(),
+      { initialFocus: 'first' },
     );
-    trigger?.focus({ focusVisible: false });
   };
 
   #onTriggerKeyDown = (event: KeyboardEvent): void => {
-    if (this.#handleExitKeys(event)) {
-      return;
-    }
+    const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
 
-    const { key, shiftKey } = event;
-
-    if (shiftKey) {
-      return;
-    }
-
-    if (key === 'Escape') {
-      this.#toggle(false);
-      return;
-    }
-
-    if (
-      !(this.#isSubmenu ? ['ArrowRight'] : ['ArrowUp', 'ArrowDown']).includes(
-        key,
-      )
-    ) {
-      return;
-    }
-
-    event.preventDefault();
-    event.stopPropagation();
-    const isArrowUp = key === 'ArrowUp';
-    this.isOpen()
-      ? this.#itemElements
-          .filter(isFocusable)
-          .at(isArrowUp ? -1 : 0)
-          ?.focus()
-      : this.#toggle(true, {
-          initialFocus: isArrowUp ? 'last' : 'first',
-        });
-  };
-
-  #onListKeyDown = (event: KeyboardEvent): void => {
-    if (this.#handleExitKeys(event, true)) {
-      return;
-    }
-
-    const { key, shiftKey } = event;
-
-    if (shiftKey) {
+    if ((shiftKey && key !== 'Tab') || altKey || ctrlKey || metaKey) {
       return;
     }
 
     if (
       ![
-        'Enter',
+        'Tab',
         'Escape',
-        ' ',
-        ...(this.#isMenubar ? ['ArrowLeft', 'ArrowRight'] : []),
+        ...(this.#isSubmenu ? ['ArrowRight'] : ['ArrowUp', 'ArrowDown']),
       ].includes(key)
     ) {
       return;
     }
 
-    event.preventDefault();
-    event.stopPropagation();
-    const active = getActiveElement();
+    let shouldPrevent = false;
 
-    if (!(active instanceof HTMLElement)) {
+    switch (key) {
+      case 'Tab':
+        this.#toggle(false);
+        break;
+      case 'Escape':
+        this.#toggle(false, { restoreFocus: true });
+        break;
+      case 'ArrowRight':
+        this.#toggle(true, { initialFocus: 'first' });
+        break;
+      case 'ArrowLeft':
+        break;
+      case 'ArrowUp':
+      case 'ArrowDown':
+        shouldPrevent = true;
+        this.#toggle(true, {
+          initialFocus: key === 'ArrowUp' ? 'last' : 'first',
+        });
+        break;
+    }
+
+    if (shouldPrevent) {
+      event.preventDefault();
+    }
+  };
+
+  #onListKeyDown = (event: KeyboardEvent): void => {
+    const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
+
+    if ((shiftKey && key !== 'Tab') || altKey || ctrlKey || metaKey) {
       return;
     }
 
+    if (!['Tab', 'Escape', 'ArrowLeft', 'ArrowRight'].includes(key)) {
+      return;
+    }
+
+    let shouldPrevent = false;
+    const item = event.target;
+
+    if (!(item instanceof HTMLElement)) {
+      return;
+    }
+
+    const isBubbling = this.#itemElements.indexOf(item) === -1;
+
     switch (key) {
-      case 'Enter':
-      case ' ':
-        active.click();
+      case 'Tab':
+        this.#toggle(false, { restoreFocus: shiftKey });
         break;
       case 'Escape':
-      case 'ArrowLeft':
-      case 'ArrowRight':
-        this.#dispatchTriggerKeyDown(key);
+        if (!isBubbling) {
+          shouldPrevent = true;
+          this.#toggle(false, { restoreFocus: true });
+        }
+
         break;
+      case 'ArrowLeft':
+        if (!isBubbling && this.#isSubmenu) {
+          shouldPrevent = true;
+          this.#toggle(false, { restoreFocus: true });
+        }
+
+        break;
+      case 'ArrowRight':
+        if (!isBubbling) {
+          shouldPrevent = true;
+        }
+    }
+
+    if (shouldPrevent) {
+      event.preventDefault();
+    }
+
+    // Dead end: Menubar left/right arrow key navigation
+    if (
+      !isBubbling &&
+      ((key === 'ArrowLeft' && !this.#isSubmenu) ||
+        (key === 'ArrowRight' &&
+          !item.parentElement?.querySelector(this.#settings.selector.list)))
+    ) {
+      this.#isMenubar && this.#dispatchTriggerKeyDown(key);
     }
   };
 
@@ -635,7 +639,7 @@ export default class Menu {
       Menu.#menus
         .filter((m) => !m.#containsRoot(this.#rootElement))
         .forEach((menu) => {
-          menu.#toggle(false);
+          menu.#toggle(false, { restoreFocus: true });
         });
 
       if (!this.#listElement) {
@@ -798,29 +802,6 @@ export default class Menu {
 
   #getTrigger(): HTMLElement | null {
     return this.#externalTrigger ?? this.#triggerElement;
-  }
-
-  #handleExitKeys(event: KeyboardEvent, isList: boolean = false): boolean {
-    const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
-
-    if ((shiftKey && key !== 'Tab') || altKey || ctrlKey || metaKey) {
-      return true;
-    }
-
-    const isLeft = this.#isSubmenu && key === 'ArrowLeft' && isList;
-
-    if (key === 'Tab' || isLeft) {
-      if (isLeft) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-
-      this.isOpen() &&
-        this.#toggle(false, { restoreFocus: shiftKey || isLeft });
-      return true;
-    }
-
-    return false;
   }
 
   #isInsideEvent(event: Event): boolean {
