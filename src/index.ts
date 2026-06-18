@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 2.0.2
+ * @version 2.0.3
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -451,7 +451,14 @@ export default class Menu {
   }
 
   #_internal_onOutsidePointerDown = (event: PointerEvent): void => {
-    if (this.#triggerElement && !this.#isInsideEvent(event)) {
+    const path = event.composedPath();
+
+    if (
+      this.#triggerElement &&
+      ![this.#rootElement, this.#listElement].some(
+        (element) => element && path.includes(element),
+      )
+    ) {
       this.#onOutsidePointerDown();
     }
   };
@@ -771,14 +778,18 @@ export default class Menu {
 
   #dispatchTriggerKeyDown(key: string): void {
     const portal = this.#listElement?.closest('[data-portaled]');
-    const trigger = portal ? document.querySelector(`[aria-controls*="${portal.id}"]`) ?? this.#getTrigger() : this.#getTrigger();
+    const ownTrigger = this.#getTrigger();
+    const rootTrigger = portal
+      ? (document.querySelector(`[aria-controls*="${portal.id}"]`) ??
+        ownTrigger)
+      : ownTrigger;
 
-    if (!(trigger instanceof HTMLElement)) {
+    if (!(rootTrigger instanceof HTMLElement)) {
       return;
     }
 
-    trigger.focus();
-    trigger.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    rootTrigger.focus();
+    rootTrigger.dispatchEvent(new KeyboardEvent('keydown', { key }));
   }
 
   #focusTrigger(): void {
@@ -803,13 +814,6 @@ export default class Menu {
 
   #getTrigger(): HTMLElement | null {
     return this.#externalTrigger ?? this.#triggerElement;
-  }
-
-  #isInsideEvent(event: Event): boolean {
-    const path = event.composedPath();
-    return [this.#rootElement, this.#listElement].some(
-      (element) => element && path.includes(element),
-    );
   }
 
   #mergeOptions(
