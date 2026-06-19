@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 2.0.3
+ * @version 2.0.4
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -68,7 +68,6 @@ interface InternalOptions {
   readonly isPortal?: boolean;
   readonly isSubmenu?: boolean;
   readonly popoverRef?: HTMLElement | null;
-  readonly restoreFocus?: boolean;
 }
 
 type DeepRequired<T> = T extends (...args: unknown[]) => unknown

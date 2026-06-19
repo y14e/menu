@@ -1,6 +1,6 @@
 {
   "name": "@y14e/menu",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "description": "WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -44,10 +44,10 @@
   "homepage": "https://github.com/y14e/menu#readme",
   "devDependencies": {
     "@floating-ui/dom": "^1.7.6",
-    "@y14e/attributes-utils": "^1.1.1",
+    "@y14e/attributes-utils": "^1.1.2",
     "@y14e/button": "^1.0.0",
-    "@y14e/portal": "^1.2.14",
-    "@y14e/roving-tabindex": "^3.0.0",
+    "@y14e/portal": "^1.2.15",
+    "@y14e/roving-tabindex": "^3.0.2",
     "bun-types": "latest",
     "tsup": "^8.0.0",
     "typescript": "^6.0.3"
