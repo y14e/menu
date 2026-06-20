@@ -798,7 +798,7 @@ export default class Menu {
       const timer = this.#timers[2];
       timer && cancelAnimationFrame(timer);
       this.#timers[2] = requestAnimationFrame(
-        () => this.#containsRoot(active) && trigger.focus(),
+        () => trigger.focus(),
       );
     }
   }
