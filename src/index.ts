@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 2.0.4
+ * @version 2.0.5
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -290,15 +290,8 @@ export default class Menu {
     this.#animation = null;
     const trigger = this.#getTrigger();
     const elements = this.#itemElements;
-
-    if (trigger) {
-      elements.push(trigger);
-    }
-
-    if (this.#listElement) {
-      elements.push(this.#listElement);
-    }
-
+    trigger && elements.push(trigger);
+    this.#listElement && elements.push(this.#listElement);
     restoreAttributes(elements);
     this.#externalTrigger = null;
     this.#triggerElement = null;
@@ -575,7 +568,7 @@ export default class Menu {
         (key === 'ArrowRight' &&
           !item.parentElement?.querySelector(this.#settings.selector.list)))
     ) {
-      this.#isMenubar && this.#dispatchTriggerKeyDown(key);
+      this.#isMenubar && this.#dispatchSuperTriggerKeyDown(key);
     }
   };
 
@@ -775,20 +768,20 @@ export default class Menu {
     );
   }
 
-  #dispatchTriggerKeyDown(key: string): void {
+  #dispatchSuperTriggerKeyDown(key: string): void {
     const portal = this.#listElement?.closest('[data-portaled]');
     const ownTrigger = this.#getTrigger();
-    const rootTrigger = portal
+    const superTrigger = portal
       ? (document.querySelector(`[aria-controls*="${portal.id}"]`) ??
         ownTrigger)
       : ownTrigger;
 
-    if (!(rootTrigger instanceof HTMLElement)) {
+    if (!(superTrigger instanceof HTMLElement)) {
       return;
     }
 
-    rootTrigger.focus();
-    rootTrigger.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    superTrigger.focus();
+    superTrigger.dispatchEvent(new KeyboardEvent('keydown', { key }));
   }
 
   #focusTrigger(): void {
@@ -800,15 +793,13 @@ export default class Menu {
 
     const trigger = this.#getTrigger();
 
-    if (!trigger || trigger === active) {
-      return;
+    if (trigger && trigger !== active) {
+      const timer = this.#timers[2];
+      timer && cancelAnimationFrame(timer);
+      this.#timers[2] = requestAnimationFrame(
+        () => this.#containsRoot(active) && trigger.focus(),
+      );
     }
-
-    const timer = this.#timers[2];
-    timer && cancelAnimationFrame(timer);
-    this.#timers[2] = requestAnimationFrame(
-      () => this.#containsRoot(active) && trigger.focus(),
-    );
   }
 
   #getTrigger(): HTMLElement | null {
