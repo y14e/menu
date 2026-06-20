@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 2.0.6
+ * @version 2.0.7
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -120,6 +120,7 @@ export default class Menu {
   #popoverRef!: HTMLElement | null;
   #triggerElement!: HTMLElement | null;
   #listElement!: HTMLElement | null;
+  #listElementsAll!: HTMLElement[];
   #itemElements!: HTMLElement[];
   #checkboxItemElements: HTMLElement[] = [];
   #radioItemElements: HTMLElement[] = [];
@@ -189,6 +190,10 @@ export default class Menu {
       console.warn('Missing list element');
       return;
     }
+
+    this.#listElementsAll = [
+      ...this.#rootElement.querySelectorAll<HTMLElement>(`${selector.list}`),
+    ];
 
     this.#itemElements = [
       ...this.#listElement.querySelectorAll<HTMLElement>(
@@ -292,6 +297,7 @@ export default class Menu {
     const elements = this.#itemElements;
     trigger && elements.push(trigger);
     this.#listElement && elements.push(this.#listElement);
+    this.#listElementsAll && elements.push(...this.#listElementsAll);
     restoreAttributes(elements);
     this.#externalTrigger = null;
     this.#triggerElement = null;
@@ -443,12 +449,11 @@ export default class Menu {
   }
 
   #_internal_onOutsidePointerDown = (event: PointerEvent): void => {
-    const path = event.composedPath();
+    const paths = event.composedPath();
 
     if (
-      this.#triggerElement &&
-      ![this.#rootElement, this.#listElement].some(
-        (element) => element && path.includes(element),
+      ![this.#rootElement, ...this.#listElementsAll].some(
+        (element) => element && paths.includes(element),
       )
     ) {
       this.#onOutsidePointerDown();
@@ -764,8 +769,7 @@ export default class Menu {
   #containsRoot(element: HTMLElement): boolean {
     return (
       this.#rootElement.contains(element) ||
-      !!this.#listElement?.contains(element) ||
-      !!this.#getPortal()?.contains(element)
+      this.#listElementsAll.some((list) => list.contains(element))
     );
   }
 
@@ -797,31 +801,8 @@ export default class Menu {
     if (trigger && trigger !== active) {
       const timer = this.#timers[2];
       timer && cancelAnimationFrame(timer);
-      this.#timers[2] = requestAnimationFrame(
-        () => trigger.focus(),
-      );
+      this.#timers[2] = requestAnimationFrame(() => trigger.focus());
     }
-  }
-
-  #getPortal(): HTMLElement | null {
-    for (const item of this.#itemElements) {
-      const ids = item.getAttribute('aria-controls')?.trim();
-
-      if (!ids) {
-        continue;
-      }
-
-      const portal = ids
-        .split(/\s+/)
-        .map((id) => document.getElementById(id))
-        .filter((element) => element?.hasAttribute('data-portaled'))[0];
-
-      if (portal) {
-        return portal;
-      }
-    }
-
-    return null;
   }
 
   #getTrigger(): HTMLElement | null {
