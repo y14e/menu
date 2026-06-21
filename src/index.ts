@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 2.1.0
+ * @version 2.1.1
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -302,7 +302,10 @@ export default class Menu {
     this.#checkboxItemElements.length = 0;
     this.#radioItemElements.length = 0;
     this.#arrowElement = null;
-    this.#rootElement.removeAttribute('data-menu-initialized');
+
+    ['focus-within', 'initialized'].forEach((name) => {
+      this.#rootElement.removeAttribute(`data-menu-${name}`);
+    });
   }
 
   isOpen(): boolean {
@@ -323,14 +326,10 @@ export default class Menu {
   #initialize(): void {
     this.#controller = new AbortController();
     const { signal } = this.#controller;
-    document.addEventListener(
-      'pointerdown',
-      this.#_internal_onOutsidePointerDown,
-      {
-        capture: true,
-        signal,
-      },
-    );
+    document.addEventListener('pointerdown', this.#_onOutsidePointerDown, {
+      capture: true,
+      signal,
+    });
 
     !this.#isSubmenu &&
       [this.#rootElement, ...this.#listElementsAll].forEach((element) => {
@@ -463,7 +462,7 @@ export default class Menu {
       this.#rootElement.setAttribute('data-menu-initialized', '');
   }
 
-  #_internal_onOutsidePointerDown = (event: PointerEvent): void => {
+  #_onOutsidePointerDown = (event: PointerEvent): void => {
     const paths = event.composedPath();
 
     if (
@@ -485,6 +484,7 @@ export default class Menu {
       : this.#submenus.forEach((submenu) => {
           submenu.#toggle(false);
         });
+    this.#removeFocusWithinAttribute();
   };
 
   #onRootFocusIn = (event: FocusEvent): void => {
@@ -502,9 +502,7 @@ export default class Menu {
       .filter((menu) => !menu.#containsRoot(target))
       .forEach((menu) => {
         menu.#toggle(false);
-        this.#raf(() =>
-          menu.#rootElement.removeAttribute('data-menu-focus-within'),
-        );
+        this.#removeFocusWithinAttribute(menu);
       });
 
     this.#rootElement.setAttribute('data-menu-focus-within', '');
@@ -519,9 +517,7 @@ export default class Menu {
 
     if (!(target instanceof HTMLElement) || !this.#containsRoot(target)) {
       this.#toggle(false);
-      this.#raf(() => {
-        this.#rootElement.removeAttribute('data-menu-focus-within');
-      });
+      this.#rootElement.removeAttribute('data-menu-focus-within');
     }
   };
 
@@ -895,6 +891,11 @@ export default class Menu {
   #raf(callback: () => void): void {
     this.#timer !== undefined && cancelAnimationFrame(this.#timer);
     this.#timer = requestAnimationFrame(callback);
+  }
+
+  #removeFocusWithinAttribute(menu: Menu = this): void {
+    menu.#rootElement.hasAttribute('data-menu-focus-within') &&
+      menu.#rootElement.removeAttribute('data-menu-focus-within');
   }
 
   #updatePopover(): void {
