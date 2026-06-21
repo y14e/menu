@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 2.1.1
+ * @version 3.0.0
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -377,9 +377,10 @@ export default class Menu {
       trigger.addEventListener('keydown', this.#onTriggerKeyDown, {
         signal,
       });
-      this.#triggerElement.addEventListener('click', this.#onTriggerClick, {
-        signal,
-      });
+      !this.#isPortal &&
+        this.#triggerElement.addEventListener('click', this.#onTriggerClick, {
+          signal,
+        });
       addTokenToAttribute(this.#listElement, 'aria-labelledby', trigger.id);
       this.#buttons.push(new Button(trigger));
     }
@@ -427,12 +428,16 @@ export default class Menu {
       [this.#checkboxItemElements, this.#radioItemElements].every(
         (list) => !list.includes(item),
       ) && item.setAttribute('role', 'menuitem');
-      item.addEventListener('pointerenter', this.#onItemPointerEnter, {
-        signal,
-      });
-      item.addEventListener('pointerleave', this.#onItemPointerLeave, {
-        signal,
-      });
+
+      if (this.#triggerElement) {
+        item.addEventListener('pointerenter', this.#onItemPointerEnter, {
+          signal,
+        });
+        item.addEventListener('pointerleave', this.#onItemPointerLeave, {
+          signal,
+        });
+      }
+
       !isDisabled &&
         !item.hasAttribute('data-button-initialized') &&
         this.#buttons.push(new Button(item));
@@ -517,18 +522,19 @@ export default class Menu {
 
     if (!(target instanceof HTMLElement) || !this.#containsRoot(target)) {
       this.#toggle(false);
-      this.#rootElement.removeAttribute('data-menu-focus-within');
+      this.#raf(() => {
+        this.#rootElement.removeAttribute('data-menu-focus-within');
+      });
     }
   };
 
   #onTriggerClick = (event: MouseEvent): void => {
     event.preventDefault();
-    this.#toggle(
-      this.#isSubmenu
-        ? event.currentTarget === this.#triggerElement
-        : !this.isOpen(),
-      { initialFocus: 'first' },
-    );
+    this.#toggle(!this.isOpen(), {
+      initialFocus: 'first',
+      isPointer: !!event.detail,
+      restoreFocus: true,
+    });
   };
 
   #onTriggerKeyDown = (event: KeyboardEvent): void => {
@@ -688,53 +694,61 @@ export default class Menu {
     isOpen: boolean,
     options: {
       initialFocus?: 'first' | 'last' | false;
+      isPointer?: boolean;
       restoreFocus?: boolean;
     } = {},
   ): void {
     const trigger = this.#getTrigger();
-
-    if (trigger?.ariaExpanded === String(isOpen)) {
-      return;
-    }
-
-    trigger?.setAttribute('aria-expanded', String(isOpen));
-    const { initialFocus = false, restoreFocus = false } = options;
+    const isChange = trigger?.ariaExpanded !== String(isOpen);
+    isChange && trigger?.setAttribute('aria-expanded', String(isOpen));
+    const {
+      initialFocus = false,
+      isPointer = false,
+      restoreFocus = false,
+    } = options;
 
     if (isOpen) {
-      Menu.#menus
-        .filter((menu) => !menu.#containsRoot(this.#rootElement))
-        .forEach((menu) => {
-          menu.#toggle(false);
-        });
+      if (isChange) {
+        Menu.#menus
+          .filter((menu) => !menu.#containsRoot(this.#rootElement))
+          .forEach((menu) => {
+            menu.#toggle(false);
+          });
 
-      if (!this.#listElement) {
-        return;
-      }
-
-      if (!this.#isPortal || (!this.#isSubmenu && this.#triggerElement)) {
-        const style = this.#listElement.style;
-        style.setProperty('position', 'fixed');
-
-        if (!this.#cleanupPortal) {
-          this.#cleanupPortal = createPortal(this.#listElement);
+        if (!this.#listElement) {
+          return;
         }
 
-        this.#raf(() => style.removeProperty('position'));
+        if (!this.#isPortal || (!this.#isSubmenu && this.#triggerElement)) {
+          const style = this.#listElement.style;
+          style.setProperty('position', 'fixed');
+
+          if (!this.#cleanupPortal) {
+            this.#cleanupPortal = createPortal(this.#listElement);
+          }
+
+          this.#raf(() => style.removeProperty('position'));
+        }
+
+        this.#raf(() => this.#listElement?.setAttribute('data-menu-open', ''));
+        const { style } = this.#listElement;
+        style.setProperty('display', 'block');
+        style.setProperty('opacity', '0');
+        this.#triggerElement && this.#updatePopover();
       }
 
-      this.#raf(() => this.#listElement?.setAttribute('data-menu-open', ''));
-      const { style } = this.#listElement;
-      style.setProperty('display', 'block');
-      style.setProperty('opacity', '0');
-      this.#triggerElement && this.#updatePopover();
       initialFocus &&
         this.#itemElements
           .filter(isFocusable)
           .at(initialFocus === 'first' ? 0 : -1)
-          ?.focus();
+          ?.focus({ focusVisible: !isPointer });
     } else {
-      this.#clearSubmenuTimer();
-      restoreFocus && this.#focusTrigger();
+      isChange && this.#clearSubmenuTimer();
+      restoreFocus && this.#focusTrigger(isPointer);
+    }
+
+    if (!isChange) {
+      return;
     }
 
     // Skip if not in popover mode
@@ -841,7 +855,7 @@ export default class Menu {
     superTrigger.dispatchEvent(new KeyboardEvent('keydown', { key }));
   }
 
-  #focusTrigger(): void {
+  #focusTrigger(isPointer: boolean): void {
     const active = getActiveElement();
 
     if (!(active instanceof HTMLElement)) {
@@ -849,7 +863,9 @@ export default class Menu {
     }
 
     const trigger = this.#getTrigger();
-    trigger && trigger !== active && this.#raf(() => trigger.focus());
+    trigger &&
+      trigger !== active &&
+      this.#raf(() => trigger.focus({ focusVisible: !isPointer }));
   }
 
   #getTrigger(): HTMLElement | null {
@@ -895,7 +911,7 @@ export default class Menu {
 
   #removeFocusWithinAttribute(menu: Menu = this): void {
     menu.#rootElement.hasAttribute('data-menu-focus-within') &&
-      menu.#rootElement.removeAttribute('data-menu-focus-within');
+      this.#raf(() => menu.#rootElement.removeAttribute('data-menu-focus-within'));
   }
 
   #updatePopover(): void {
