@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 3.0.2
+ * @version 3.0.3
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -23,13 +23,14 @@ import {
   offset,
   shift,
 } from '@floating-ui/dom';
+import { createPortal } from '@y14e/portal';
 import {
   addTokenToAttribute,
+  createRovingTabIndex,
+  getActiveElement,
   restoreAttributes,
   saveAttributes,
-} from '@y14e/attributes-utils';
-import { createPortal } from '@y14e/portal';
-import { createRovingTabIndex } from '@y14e/roving-tabindex';
+} from '@y14e/roving-tabindex';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -1042,16 +1043,6 @@ export default class Menu {
 // Utils
 // -----------------------------------------------------------------------------
 
-function getActiveElement(): Element | null {
-  let current = document.activeElement;
-
-  while (current?.shadowRoot?.activeElement) {
-    current = current.shadowRoot.activeElement;
-  }
-
-  return current;
-}
-
 function isFocusable(element: HTMLElement): boolean {
   return (
     !element.hasAttribute('data-menu-disabled') &&
@@ -1063,4 +1054,4 @@ function isFocusable(element: HTMLElement): boolean {
 // Exports
 // -----------------------------------------------------------------------------
 
-export { flip, offset, shift } from '@floating-ui/dom';
+export { flip, offset, shift };
