@@ -497,10 +497,10 @@ export default class Menu {
       return;
     }
 
-    this.#raf(
-      () => this.#rootElement.removeAttribute('data-menu-focus-within'),
-      0,
-    );
+    const remove = () =>
+      this.#rootElement.removeAttribute('data-menu-focus-within');
+    remove();
+    this.#raf(remove, 0);
     this.#settings.onBlurWithin(event);
   };
 
