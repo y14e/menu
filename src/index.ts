@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 3.0.4
+ * @version 3.1.0
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -31,6 +31,7 @@ import {
 import { createPortal } from '@y14e/portal';
 import { createRovingTabIndex } from '@y14e/roving-tabindex';
 import { getActiveElement } from 'power-focusable';
+import type { DeepRequired } from 'utility-types';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -41,6 +42,8 @@ export interface MenuOptions {
     readonly duration?: number;
   };
   readonly delay?: number;
+  readonly onBlurWithin?: (event: FocusEvent) => void;
+  readonly onFocusWithin?: (event: FocusEvent) => void;
   readonly popover?: {
     readonly menu?: MenuPopoverOptions;
     readonly submenu?: MenuPopoverOptions;
@@ -70,14 +73,6 @@ interface InternalOptions {
   readonly popoverRef?: HTMLElement | null;
 }
 
-type DeepRequired<T> = T extends (...args: unknown[]) => unknown
-  ? T
-  : T extends readonly unknown[]
-    ? T
-    : T extends object
-      ? { [K in keyof T]-?: DeepRequired<NonNullable<T[K]>> }
-      : NonNullable<T>;
-
 // -----------------------------------------------------------------------------
 // APIs
 // -----------------------------------------------------------------------------
@@ -90,6 +85,8 @@ export default class Menu {
   #defaults = {
     animation: { duration: 300 },
     delay: 200,
+    onBlurWithin: () => {},
+    onFocusWithin: () => {},
     popover: {
       menu: {
         arrow: true,
@@ -111,7 +108,7 @@ export default class Menu {
       radioItem: '[role="menuitemradio"]',
       trigger: '[data-menu-trigger]',
     },
-  };
+  } as DeepRequired<MenuOptions>;
   #settings!: DeepRequired<MenuOptions>;
   #externalTrigger!: HTMLElement | null;
   #isMenubar!: boolean;
@@ -234,7 +231,10 @@ export default class Menu {
       const middleware = settings.middleware;
       const index = middleware.findIndex((m) => m.name === 'arrow');
       index >= 0 && middleware.splice(index, 1);
-      middleware.push(arrow({ element: this.#arrowElement }));
+      Object.assign(middleware, [
+        ...middleware,
+        arrow({ element: this.#arrowElement }),
+      ]);
     } else {
       this.#arrowElement = null;
     }
@@ -477,12 +477,31 @@ export default class Menu {
   };
 
   #onOutsidePointerDown = (): void => {
+    const active = getActiveElement();
+
+    if (!(active instanceof HTMLElement)) {
+      return;
+    }
+
+    this.#containsRoot(active) && active.blur();
+  };
+
+  #onRootBlurWithin = (event: FocusEvent): void => {
     this.#triggerElement
       ? this.#toggle(false)
       : this.#submenus.forEach((submenu) => {
           submenu.#toggle(false);
         });
-    this.#removeFocusWithinAttribute();
+
+    if (!this.#rootElement.hasAttribute('data-menu-focus-within')) {
+      return;
+    }
+
+    this.#raf(
+      () => this.#rootElement.removeAttribute('data-menu-focus-within'),
+      0,
+    );
+    this.#settings.onBlurWithin(event);
   };
 
   #onRootFocusIn = (event: FocusEvent): void => {
@@ -500,10 +519,10 @@ export default class Menu {
       .filter((menu) => !menu.#containsRoot(target))
       .forEach((menu) => {
         menu.#toggle(false);
-        this.#removeFocusWithinAttribute(menu);
+        menu.#onRootBlurWithin(event);
       });
 
-    this.#rootElement.setAttribute('data-menu-focus-within', '');
+    this.#onRootFocusWithin(event);
   };
 
   #onRootFocusOut = (event: FocusEvent): void => {
@@ -513,8 +532,17 @@ export default class Menu {
       !(target instanceof HTMLElement) ||
       !Menu.#menus.some((menu) => menu.#containsRoot(target))
     ) {
-      this.#removeFocusWithinAttribute();
+      this.#onRootBlurWithin(event);
     }
+  };
+
+  #onRootFocusWithin = (event: FocusEvent): void => {
+    if (this.#rootElement.hasAttribute('data-menu-focus-within')) {
+      return;
+    }
+
+    this.#rootElement.setAttribute('data-menu-focus-within', '');
+    this.#settings.onFocusWithin(event);
   };
 
   #onTriggerPointerDown = (event: PointerEvent): void => {
@@ -926,14 +954,6 @@ export default class Menu {
     this.#timers[index] !== undefined &&
       cancelAnimationFrame(this.#timers[index]);
     this.#timers[index] = requestAnimationFrame(callback);
-  }
-
-  #removeFocusWithinAttribute(menu: Menu = this): void {
-    menu.#rootElement.hasAttribute('data-menu-focus-within') &&
-      this.#raf(
-        () => menu.#rootElement.removeAttribute('data-menu-focus-within'),
-        4,
-      );
   }
 
   #updatePopover(): void {

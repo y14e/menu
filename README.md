@@ -10,16 +10,16 @@ npm i @y14e/menu
 
 ```ts
 // npm
-import Menu from '@y14e/menu@3.0.4';
+import Menu from '@y14e/menu@3.1.0';
 // with middleware
-import Menu, { flip, offset, shift } from '@y14e/menu@3.0.3';
+import Menu, { flip, offset, shift } from '@y14e/menu@3.1.0';
 
 // CDNs
-import Menu from 'https://esm.sh/@y14e/menu@3.0.3';
+import Menu from 'https://esm.sh/@y14e/menu@3.1.0';
 // or
-import Menu from 'https://cdn.jsdelivr.net/npm/@y14e/menu@3.0.3/+esm';
+import Menu from 'https://cdn.jsdelivr.net/npm/@y14e/menu@3.1.0/+esm';
 // or
-import Menu from 'https://esm.unpkg.com/@y14e/menu@3.0.3';
+import Menu from 'https://esm.unpkg.com/@y14e/menu@3.1.0';
 ```
 
 ## Usage
@@ -38,28 +38,30 @@ new Menu(root, options);
 ```ts
 interface MenuOptions {
   animation?: {
-    duration?: number;            // ms (default: 300)
+    duration?: number;                       // ms (default: 300)
   };
-  delay?: number;                 // ms (default: 200)
+  delay?: number;                            // ms (default: 200)
+  onBlurWithin: (event: FocusEvent) => void
+  onFocusWithin: (event: FocusEvent) => void
   popover?: {
     menu?: MenuPopoverOptions;
     submenu?: MenuPopoverOptions;
-    transformOrigin?: boolean;    // default: true
+    transformOrigin?: boolean;               // default: true
   };
   selector?: {
-    checkboxItem?: string;        // default: '[role="menuitemcheckbox"]'
-    group?: string;               // default: '[role="group"]'
-    item?: string;                // default: '[role^="menuitem"]'
-    list?: string;                // default: '[role="menu"]'
-    radioItem?: string;           // default: '[role="menuitemradio"]'
-    trigger?: string;             // default: '[data-menu-trigger]'
+    checkboxItem?: string;                   // default: '[role="menuitemcheckbox"]'
+    group?: string;                          // default: '[role="group"]'
+    item?: string;                           // default: '[role^="menuitem"]'
+    list?: string;                           // default: '[role="menu"]'
+    radioItem?: string;                      // default: '[role="menuitemradio"]'
+    trigger?: string;                        // default: '[data-menu-trigger]'
   };
 }
 
 interface MenuPopoverOptions {
-  arrow?: boolean;                // default: true
-  middleware?: Middleware[];      // default: [flip(), offset(), shift()]
-  placement?: Placement;          // default: 'bottom-start' (menu) / 'right-start' (submenu)
+  arrow?: boolean;                           // default: true
+  middleware?: Middleware[];                 // default: [flip(), offset(), shift()]
+  placement?: Placement;                     // default: 'bottom-start' (menu) / 'right-start' (submenu)
 }
 ```
 

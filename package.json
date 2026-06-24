@@ -1,6 +1,6 @@
 {
   "name": "@y14e/menu",
-  "version": "3.0.4",
+  "version": "3.1.0",
   "description": "WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -44,9 +44,10 @@
   "homepage": "https://github.com/y14e/menu#readme",
   "devDependencies": {
     "bun-types": "latest",
-    "tsup": "^8.0.0",
+    "tsup": "^8.5.1",
     "typescript": "npm:@typescript/typescript6@^6.0.0",
-    "typescript-7": "npm:typescript@rc"
+    "typescript-7": "npm:typescript@rc",
+    "utility-types": "^3.11.0"
   },
   "engines": {
     "node": ">=18"
