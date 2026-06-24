@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 3.1.0
+ * @version 3.2.0
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -42,8 +42,8 @@ export interface MenuOptions {
     readonly duration?: number;
   };
   readonly delay?: number;
-  readonly onBlurWithin?: (event: FocusEvent) => void;
-  readonly onFocusWithin?: (event: FocusEvent) => void;
+  readonly onBlurWithin?: (menu: Menu) => void;
+  readonly onFocusWithin?: (menu: Menu) => void;
   readonly popover?: {
     readonly menu?: MenuPopoverOptions;
     readonly submenu?: MenuPopoverOptions;
@@ -486,7 +486,7 @@ export default class Menu {
     this.#containsRoot(active) && active.blur();
   };
 
-  #onRootBlurWithin = (event: FocusEvent): void => {
+  #onRootBlurWithin = (): void => {
     this.#triggerElement
       ? this.#toggle(false)
       : this.#submenus.forEach((submenu) => {
@@ -497,11 +497,8 @@ export default class Menu {
       return;
     }
 
-    const remove = () =>
-      this.#rootElement.removeAttribute('data-menu-focus-within');
-    remove();
-    this.#raf(remove, 0);
-    this.#settings.onBlurWithin(event);
+    this.#rootElement.removeAttribute('data-menu-focus-within');
+    this.#settings.onBlurWithin(this);
   };
 
   #onRootFocusIn = (event: FocusEvent): void => {
@@ -519,10 +516,10 @@ export default class Menu {
       .filter((menu) => !menu.#containsRoot(target))
       .forEach((menu) => {
         menu.#toggle(false);
-        menu.#onRootBlurWithin(event);
+        menu.#raf(() => menu.#onRootBlurWithin(), 0);
       });
 
-    this.#onRootFocusWithin(event);
+    this.#onRootFocusWithin();
   };
 
   #onRootFocusOut = (event: FocusEvent): void => {
@@ -532,17 +529,17 @@ export default class Menu {
       !(target instanceof HTMLElement) ||
       !Menu.#menus.some((menu) => menu.#containsRoot(target))
     ) {
-      this.#onRootBlurWithin(event);
+      this.#onRootBlurWithin();
     }
   };
 
-  #onRootFocusWithin = (event: FocusEvent): void => {
+  #onRootFocusWithin = (): void => {
     if (this.#rootElement.hasAttribute('data-menu-focus-within')) {
       return;
     }
 
     this.#rootElement.setAttribute('data-menu-focus-within', '');
-    this.#settings.onFocusWithin(event);
+    this.#raf(() => this.#settings.onFocusWithin(this), 1);
   };
 
   #onTriggerPointerDown = (event: PointerEvent): void => {
@@ -770,12 +767,12 @@ export default class Menu {
             this.#cleanupPortal = createPortal(this.#listElement);
           }
 
-          this.#raf(() => style.removeProperty('position'), 1);
+          this.#raf(() => style.removeProperty('position'), 2);
         }
 
         this.#raf(
           () => this.#listElement?.setAttribute('data-menu-open', ''),
-          2,
+          3,
         );
         const { style } = this.#listElement;
         style.setProperty('display', 'block');
@@ -911,7 +908,7 @@ export default class Menu {
     const trigger = this.#getTrigger();
     trigger &&
       trigger !== active &&
-      this.#raf(() => trigger.focus({ focusVisible: !isPointer }), 3);
+      this.#raf(() => trigger.focus({ focusVisible: !isPointer }), 4);
   }
 
   #getTrigger(): HTMLElement | null {
