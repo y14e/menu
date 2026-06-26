@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 3.2.2
+ * @version 3.2.3
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -391,14 +391,13 @@ export default class Menu {
       signal,
     });
 
-    if (!this.#isSubmenu) {
+    !this.#isSubmenu &&
       this.#listElementsAll.forEach((list) => {
         list.addEventListener('pointerdown', this.#onListPointerDown, {
           capture: true,
           signal,
         });
       });
-    }
 
     saveAttributes(this.#itemElements, [
       'aria-disabled',
@@ -495,22 +494,19 @@ export default class Menu {
   };
 
   #onRootBlurWithin = (event: FocusEvent): void => {
+    const next = event.target;
+    this.#settings.onBlurWithin(
+      this,
+      next instanceof HTMLElement ? next : null,
+    );
+
     this.#triggerElement
       ? this.#toggle(false)
       : this.#submenus.forEach((submenu) => {
           submenu.#toggle(false);
         });
 
-    if (!this.#rootElement.hasAttribute('data-menu-focus-within')) {
-      return;
-    }
-
     this.#rootElement.removeAttribute('data-menu-focus-within');
-    const next = event.target;
-    this.#settings.onBlurWithin(
-      this,
-      next instanceof HTMLElement ? next : null,
-    );
   };
 
   #onRootFocusIn = (event: FocusEvent): void => {
@@ -542,20 +538,16 @@ export default class Menu {
   };
 
   #onRootFocusWithin = (event: FocusEvent): void => {
-    if (this.#rootElement.hasAttribute('data-menu-focus-within')) {
-      return;
-    }
-
-    this.#rootElement.setAttribute('data-menu-focus-within', '');
     const previous = event.relatedTarget;
-    this.#raf(
-      () =>
-        this.#settings.onFocusWithin(
-          this,
-          previous instanceof HTMLElement ? previous : null,
-        ),
-      1,
-    );
+
+    // DO NOT REMOVE: This RAF is required for order of blur and focus.
+    this.#raf(() => {
+      this.#settings.onFocusWithin(
+        this,
+        previous instanceof HTMLElement ? previous : null,
+      );
+      this.#rootElement.setAttribute('data-menu-focus-within', '');
+    }, 1);
   };
 
   #onTriggerPointerDown = (event: PointerEvent): void => {
