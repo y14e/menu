@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 3.4.4
+ * @version 3.4.5
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -749,8 +749,8 @@ export default class Menu {
   #toggle(
     isOpen: boolean,
     options: {
-      initialFocus?: 'first' | 'last' | false;
       closeReason?: MenuCloseReason;
+      initialFocus?: 'first' | 'last' | false;
       isPointer?: boolean;
       restoreFocus?: boolean;
     } = {},
@@ -759,8 +759,8 @@ export default class Menu {
     const isChange = trigger?.ariaExpanded !== String(isOpen);
     isChange && trigger?.setAttribute('aria-expanded', String(isOpen));
     const {
+      closeReason,
       initialFocus = false,
-      closeReason = undefined,
       isPointer = false,
       restoreFocus = false,
     } = options;

@@ -10,16 +10,16 @@ npm i @y14e/menu
 
 ```ts
 // npm
-import Menu from '@y14e/menu@3.4.4';
+import Menu from '@y14e/menu@3.4.5';
 // with middleware
-import Menu, { flip, offset, shift } from '@y14e/menu@3.4.4';
+import Menu, { flip, offset, shift } from '@y14e/menu@3.4.5';
 
 // CDNs
-import Menu from 'https://esm.sh/@y14e/menu@3.4.4';
+import Menu from 'https://esm.sh/@y14e/menu@3.4.5';
 // or
-import Menu from 'https://cdn.jsdelivr.net/npm/@y14e/menu@3.4.4/+esm';
+import Menu from 'https://cdn.jsdelivr.net/npm/@y14e/menu@3.4.5/+esm';
 // or
-import Menu from 'https://esm.unpkg.com/@y14e/menu@3.4.4';
+import Menu from 'https://esm.unpkg.com/@y14e/menu@3.4.5';
 ```
 
 ## Usage
