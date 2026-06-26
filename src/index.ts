@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 3.2.4
+ * @version 3.3.0
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -43,7 +43,9 @@ export interface MenuOptions {
   };
   readonly delay?: number;
   readonly onBlurWithin?: (menu: Menu, next: HTMLElement | null) => void;
+  readonly onClose?: (menu: Menu) => void;
   readonly onFocusWithin?: (menu: Menu, previous: HTMLElement | null) => void;
+  readonly onOpen?: (menu: Menu) => void;
   readonly popover?: {
     readonly menu?: MenuPopoverOptions;
     readonly submenu?: MenuPopoverOptions;
@@ -86,7 +88,9 @@ export default class Menu {
     animation: { duration: 300 },
     delay: 200,
     onBlurWithin: () => {},
+    onClose: () => {},
     onFocusWithin: () => {},
+    onOpen: () => {},
     popover: {
       menu: {
         arrow: true,
@@ -413,19 +417,11 @@ export default class Menu {
 
       if (parent?.querySelector(this.#settings.selector.list)) {
         this.#submenus.push(
-          new Menu(
-            parent,
-            {
-              ...this.#settings,
-              onBlurWithin: () => {},
-              onFocusWithin: () => {},
-            },
-            {
-              isMenubar: this.#isMenubar,
-              isPortal: !!this.#triggerElement,
-              isSubmenu: true,
-            },
-          ),
+          new Menu(parent, this.#settings, {
+            isMenubar: this.#isMenubar,
+            isPortal: !!this.#triggerElement,
+            isSubmenu: true,
+          }),
         );
       } else if (isDisabled) {
         item.setAttribute('aria-disabled', 'true');
@@ -549,7 +545,7 @@ export default class Menu {
         previous instanceof HTMLElement ? previous : null,
       );
       this.#rootElement.setAttribute('data-menu-focus-within', '');
-    }, 1);
+    }, 0);
   };
 
   #onTriggerPointerDown = (event: PointerEvent): void => {
@@ -777,12 +773,12 @@ export default class Menu {
             this.#cleanupPortal = createPortal(this.#listElement);
           }
 
-          this.#raf(() => style.removeProperty('position'), 2);
+          this.#raf(() => style.removeProperty('position'), 1);
         }
 
         this.#raf(
           () => this.#listElement?.setAttribute('data-menu-open', ''),
-          3,
+          2,
         );
         const { style } = this.#listElement;
         style.setProperty('display', 'block');
@@ -876,6 +872,15 @@ export default class Menu {
       },
       { once: true, signal },
     );
+
+    if (!this.#isSubmenu) {
+      if (isOpen) {
+        // DO NOT REMOVE: This RAF is required for order of close and open.
+        this.#raf(() => this.#settings.onOpen(this), 3);
+      } else {
+        this.#settings.onClose(this);
+      }
+    }
   }
 
   #clearSubmenuTimer(): void {
