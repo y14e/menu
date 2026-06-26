@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 3.3.0
+ * @version 3.4.0
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -43,9 +43,8 @@ export interface MenuOptions {
   };
   readonly delay?: number;
   readonly onBlurWithin?: (menu: Menu, next: HTMLElement | null) => void;
-  readonly onClose?: (menu: Menu) => void;
+  readonly onCloseByRequest?: (menu: Menu) => void;
   readonly onFocusWithin?: (menu: Menu, previous: HTMLElement | null) => void;
-  readonly onOpen?: (menu: Menu) => void;
   readonly popover?: {
     readonly menu?: MenuPopoverOptions;
     readonly submenu?: MenuPopoverOptions;
@@ -88,9 +87,8 @@ export default class Menu {
     animation: { duration: 300 },
     delay: 200,
     onBlurWithin: () => {},
-    onClose: () => {},
+    onCloseByRequest: () => {},
     onFocusWithin: () => {},
-    onOpen: () => {},
     popover: {
       menu: {
         arrow: true,
@@ -115,6 +113,7 @@ export default class Menu {
   } as DeepRequired<MenuOptions>;
   #settings!: DeepRequired<MenuOptions>;
   #externalTrigger!: HTMLElement | null;
+  #isCloseByRequest!: boolean;
   #isMenubar!: boolean;
   #isPortal!: boolean;
   #isSubmenu!: boolean;
@@ -486,6 +485,7 @@ export default class Menu {
       return;
     }
 
+    this.#isCloseByRequest = true;
     this.#containsRoot(active) && active.blur();
   };
 
@@ -496,11 +496,14 @@ export default class Menu {
       next instanceof HTMLElement ? next : null,
     );
 
-    this.#triggerElement
-      ? this.#toggle(false)
-      : this.#submenus.forEach((submenu) => {
-          submenu.#toggle(false);
-        });
+    if (this.#triggerElement) {
+      this.#toggle(false, { isCloseByRequest: this.#isCloseByRequest });
+      this.#isCloseByRequest = false;
+    } else {
+      this.#submenus.forEach((submenu) => {
+        submenu.#toggle(false);
+      });
+    }
 
     this.#rootElement.removeAttribute('data-menu-focus-within');
   };
@@ -554,6 +557,7 @@ export default class Menu {
       {
         initialFocus: 'first',
         isPointer: true,
+        isCloseByRequest: true,
         restoreFocus: true,
       },
     );
@@ -593,7 +597,7 @@ export default class Menu {
         });
         break;
       case 'Escape':
-        this.#toggle(false, { restoreFocus: true });
+        this.#toggle(false, { isCloseByRequest: true, restoreFocus: true });
         break;
       case 'ArrowRight':
         this.#toggle(true, { initialFocus: 'first' });
@@ -664,7 +668,7 @@ export default class Menu {
         break;
       case 'Escape':
         shouldPrevent = true;
-        this.#toggle(false, { restoreFocus: true });
+        this.#toggle(false, { isCloseByRequest: true, restoreFocus: true });
         break;
       case 'ArrowLeft':
         if (this.#isSubmenu) {
@@ -741,6 +745,7 @@ export default class Menu {
     options: {
       initialFocus?: 'first' | 'last' | false;
       isPointer?: boolean;
+      isCloseByRequest?: boolean;
       restoreFocus?: boolean;
     } = {},
   ): void {
@@ -750,6 +755,7 @@ export default class Menu {
     const {
       initialFocus = false,
       isPointer = false,
+      isCloseByRequest = false,
       restoreFocus = false,
     } = options;
 
@@ -873,13 +879,8 @@ export default class Menu {
       { once: true, signal },
     );
 
-    if (!this.#isSubmenu) {
-      if (isOpen) {
-        // DO NOT REMOVE: This RAF is required for order of close and open.
-        this.#raf(() => this.#settings.onOpen(this), 3);
-      } else {
-        this.#settings.onClose(this);
-      }
+    if (!this.#isSubmenu && !isOpen && isCloseByRequest) {
+      this.#settings.onCloseByRequest(this);
     }
   }
 
