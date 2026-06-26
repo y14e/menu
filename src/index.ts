@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 3.4.2
+ * @version 3.4.3
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -43,7 +43,7 @@ export interface MenuOptions {
   };
   readonly delay?: number;
   readonly onBlurWithin?: (menu: Menu, next: HTMLElement | null) => void;
-  readonly onCloseByRequest?: (menu: Menu) => void;
+  readonly onClose?: (menu: Menu, reason: MenuCloseReason) => void;
   readonly onFocusWithin?: (menu: Menu, previous: HTMLElement | null) => void;
   readonly popover?: {
     readonly menu?: MenuPopoverOptions;
@@ -59,6 +59,14 @@ export interface MenuOptions {
     readonly trigger?: string;
   };
 }
+
+export type MenuCloseReason =
+  | 'escape'
+  | 'outside'
+  | 'shift-tab'
+  | 'tab'
+  | 'trigger'
+  | undefined;
 
 export interface MenuPopoverOptions {
   readonly arrow?: boolean;
@@ -87,7 +95,7 @@ export default class Menu {
     animation: { duration: 300 },
     delay: 200,
     onBlurWithin: () => {},
-    onCloseByRequest: () => {},
+    onClose: () => {},
     onFocusWithin: () => {},
     popover: {
       menu: {
@@ -113,7 +121,7 @@ export default class Menu {
   } as DeepRequired<MenuOptions>;
   #settings!: DeepRequired<MenuOptions>;
   #externalTrigger!: HTMLElement | null;
-  #isCloseByRequest!: boolean;
+  #closeReason!: MenuCloseReason;
   #isMenubar!: boolean;
   #isPortal!: boolean;
   #isSubmenu!: boolean;
@@ -479,9 +487,9 @@ export default class Menu {
   };
 
   #onOutsidePointerDown = (event: PointerEvent): void => {
-    this.#isCloseByRequest = true;
+    this.#closeReason = 'outside';
     this.#onRootBlurWithin(event);
-    this.#isCloseByRequest = false;
+    this.#closeReason = undefined;
   };
 
   #onRootBlurWithin = (event: Event): void => {
@@ -492,7 +500,7 @@ export default class Menu {
     );
 
     if (this.#triggerElement) {
-      this.#toggle(false, { isCloseByRequest: this.#isCloseByRequest });
+      this.#toggle(false, { closeReason: this.#closeReason });
     } else {
       this.#submenus.forEach((submenu) => {
         submenu.#toggle(false);
@@ -549,9 +557,9 @@ export default class Menu {
     this.#toggle(
       this.#isPortal ? event.target === this.#triggerElement : !this.isOpen(),
       {
+        closeReason: 'trigger',
         initialFocus: 'first',
         isPointer: true,
-        isCloseByRequest: true,
         restoreFocus: true,
       },
     );
@@ -580,18 +588,19 @@ export default class Menu {
 
     switch (key) {
       case 'Tab':
-        this.#toggle(false);
+        this.#toggle(false, { closeReason: 'tab' });
         break;
       case 'Enter':
       case ' ':
         shouldPrevent = true;
         this.#toggle(!this.isOpen(), {
+          closeReason: 'trigger',
           initialFocus: 'first',
           restoreFocus: true,
         });
         break;
       case 'Escape':
-        this.#toggle(false, { isCloseByRequest: true, restoreFocus: true });
+        this.#toggle(false, { closeReason: 'escape', restoreFocus: true });
         break;
       case 'ArrowRight':
         this.#toggle(true, { initialFocus: 'first' });
@@ -658,11 +667,11 @@ export default class Menu {
 
     switch (key) {
       case 'Tab':
-        this.#toggle(false, { restoreFocus: shiftKey });
+        this.#toggle(false, { closeReason: shiftKey ? 'shift-tab' : 'tab', restoreFocus: shiftKey });
         break;
       case 'Escape':
         shouldPrevent = true;
-        this.#toggle(false, { isCloseByRequest: true, restoreFocus: true });
+        this.#toggle(false, { closeReason: 'escape', restoreFocus: true });
         break;
       case 'ArrowLeft':
         if (this.#isSubmenu) {
@@ -738,8 +747,8 @@ export default class Menu {
     isOpen: boolean,
     options: {
       initialFocus?: 'first' | 'last' | false;
+      closeReason?: MenuCloseReason;
       isPointer?: boolean;
-      isCloseByRequest?: boolean;
       restoreFocus?: boolean;
     } = {},
   ): void {
@@ -748,8 +757,8 @@ export default class Menu {
     isChange && trigger?.setAttribute('aria-expanded', String(isOpen));
     const {
       initialFocus = false,
+      closeReason = undefined,
       isPointer = false,
-      isCloseByRequest = false,
       restoreFocus = false,
     } = options;
 
@@ -873,8 +882,8 @@ export default class Menu {
       { once: true, signal },
     );
 
-    if (!this.#isSubmenu && !isOpen && isCloseByRequest) {
-      this.#settings.onCloseByRequest(this);
+    if (!this.#isSubmenu && !isOpen) {
+      this.#settings.onClose(this, closeReason);
     }
   }
 

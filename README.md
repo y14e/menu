@@ -10,16 +10,16 @@ npm i @y14e/menu
 
 ```ts
 // npm
-import Menu from '@y14e/menu@3.4.2';
+import Menu from '@y14e/menu@3.4.3';
 // with middleware
-import Menu, { flip, offset, shift } from '@y14e/menu@3.4.2';
+import Menu, { flip, offset, shift } from '@y14e/menu@3.4.3';
 
 // CDNs
-import Menu from 'https://esm.sh/@y14e/menu@3.4.2';
+import Menu from 'https://esm.sh/@y14e/menu@3.4.3';
 // or
-import Menu from 'https://cdn.jsdelivr.net/npm/@y14e/menu@3.4.2/+esm';
+import Menu from 'https://cdn.jsdelivr.net/npm/@y14e/menu@3.4.3/+esm';
 // or
-import Menu from 'https://esm.unpkg.com/@y14e/menu@3.4.2';
+import Menu from 'https://esm.unpkg.com/@y14e/menu@3.4.3';
 ```
 
 ## Usage
@@ -41,9 +41,9 @@ interface MenuOptions {
     duration?: number;         // ms (default: 300)
   };
   delay?: number;              // ms (default: 200)
-  onBlurWithin: (menu: Menu, next: HTMLElement | null) => void
-  onCloseByRequest: (menu: Menu) => void
-  onFocusWithin: (menu: Menu, previous: HTMLElement | null) => void
+  onBlurWithin?: (menu: Menu, next: HTMLElement | null) => void
+  onClose?: (menu: Menu, reason: MenuCloseReason) => void
+  onFocusWithin?: (menu: Menu, previous: HTMLElement | null) => void
   popover?: {
     menu?: MenuPopoverOptions;
     submenu?: MenuPopoverOptions;
@@ -58,6 +58,8 @@ interface MenuOptions {
     trigger?: string;          // default: '[data-menu-trigger]'
   };
 }
+
+type MenuCloseReason = 'escape' | 'outside' | 'shift-tab' | 'tab' | 'trigger' | undefined;
 
 interface MenuPopoverOptions {
   arrow?: boolean;             // default: true
