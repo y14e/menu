@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 3.4.6
+ * @version 3.4.7
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -42,7 +42,11 @@ export interface MenuOptions {
     readonly duration?: number;
   };
   readonly delay?: number;
-  readonly onBlurWithin?: (menu: Menu, next: HTMLElement | null) => void;
+  readonly onBlurWithin?: (
+    menu: Menu,
+    next: HTMLElement | null,
+    wasOpen: boolean,
+  ) => void;
   readonly onClose?: (menu: Menu, reason: MenuCloseReason) => void;
   readonly onFocusWithin?: (menu: Menu, previous: HTMLElement | null) => void;
   readonly popover?: {
@@ -121,7 +125,6 @@ export default class Menu {
   } as DeepRequired<MenuOptions>;
   #settings!: DeepRequired<MenuOptions>;
   #externalTrigger!: HTMLElement | null;
-  #closeReason!: MenuCloseReason;
   #isMenubar!: boolean;
   #isPortal!: boolean;
   #isSubmenu!: boolean;
@@ -142,6 +145,7 @@ export default class Menu {
   #animation: Animation | null = null;
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
+  #wasOpen = false;
   #isDestroyed = false;
 
   constructor(root: HTMLElement, options?: MenuOptions);
@@ -482,36 +486,42 @@ export default class Menu {
         (element) => element && paths.includes(element),
       )
     ) {
-      this.#onOutsidePointerDown(event);
+      this.#onOutsidePointerDown();
     }
   };
 
-  #onOutsidePointerDown = (event: PointerEvent): void => {
-    this.#closeReason = 'outside';
-    this.#onRootBlurWithin(event);
-    this.#closeReason = undefined;
+  #onOutsidePointerDown = (): void => {
+    this.#toggle(false, { closeReason: 'outside' });
   };
 
-  #onRootBlurWithin = (event: Event): void => {
+  #onRootBlurWithin = (event: FocusEvent): void => {
     if (!this.#rootElement.hasAttribute('data-menu-focus-within')) {
       return;
     }
 
     const next = event.target;
-    this.#settings.onBlurWithin(
-      this,
-      next instanceof HTMLElement ? next : null,
-    );
 
     if (this.#triggerElement) {
-      this.#toggle(false, { closeReason: this.#closeReason });
+      this.#settings.onBlurWithin(
+        this,
+        next instanceof HTMLElement ? next : null,
+        this.#wasOpen,
+      );
+      this.#wasOpen = false;
+    }
+
+    if (this.#triggerElement) {
+      this.#toggle(false);
     } else {
       this.#submenus.forEach((submenu) => {
         submenu.#toggle(false);
       });
     }
 
-    this.#rootElement.removeAttribute('data-menu-focus-within');
+    this.#raf(
+      () => this.#rootElement.removeAttribute('data-menu-focus-within'),
+      0,
+    );
   };
 
   #onRootFocusIn = (event: FocusEvent): void => {
@@ -549,12 +559,13 @@ export default class Menu {
 
     // DO NOT REMOVE: This RAF is required for order of blur and focus.
     this.#raf(() => {
-      this.#settings.onFocusWithin(
-        this,
-        previous instanceof HTMLElement ? previous : null,
-      );
+      this.#triggerElement &&
+        this.#settings.onFocusWithin(
+          this,
+          previous instanceof HTMLElement ? previous : null,
+        );
       this.#rootElement.setAttribute('data-menu-focus-within', '');
-    }, 0);
+    }, 1);
   };
 
   #onTriggerPointerDown = (event: PointerEvent): void => {
@@ -789,12 +800,12 @@ export default class Menu {
             this.#cleanupPortal = createPortal(this.#listElement);
           }
 
-          this.#raf(() => style.removeProperty('position'), 1);
+          this.#raf(() => style.removeProperty('position'), 2);
         }
 
         this.#raf(
           () => this.#listElement?.setAttribute('data-menu-open', ''),
-          2,
+          3,
         );
         const { style } = this.#listElement;
         style.setProperty('display', 'block');
@@ -891,6 +902,12 @@ export default class Menu {
 
     if (!this.#isSubmenu && !isOpen) {
       this.#settings.onClose(this, closeReason);
+    }
+
+    if (isOpen) {
+      this.#wasOpen = true;
+    } else if (closeReason && !['outside', 'tab'].includes(closeReason)) {
+      this.#wasOpen = false;
     }
   }
 

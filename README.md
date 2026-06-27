@@ -10,16 +10,16 @@ npm i @y14e/menu
 
 ```ts
 // npm
-import Menu from '@y14e/menu@3.4.6';
+import Menu from '@y14e/menu@3.4.7';
 // with middleware
-import Menu, { flip, offset, shift } from '@y14e/menu@3.4.6';
+import Menu, { flip, offset, shift } from '@y14e/menu@3.4.7';
 
 // CDNs
-import Menu from 'https://esm.sh/@y14e/menu@3.4.6';
+import Menu from 'https://esm.sh/@y14e/menu@3.4.7';
 // or
-import Menu from 'https://cdn.jsdelivr.net/npm/@y14e/menu@3.4.6/+esm';
+import Menu from 'https://cdn.jsdelivr.net/npm/@y14e/menu@3.4.7/+esm';
 // or
-import Menu from 'https://esm.unpkg.com/@y14e/menu@3.4.6';
+import Menu from 'https://esm.unpkg.com/@y14e/menu@3.4.7';
 ```
 
 ## Usage
@@ -41,7 +41,7 @@ interface MenuOptions {
     duration?: number;         // ms (default: 300)
   };
   delay?: number;              // ms (default: 200)
-  onBlurWithin?: (menu: Menu, next: HTMLElement | null) => void
+  onBlurWithin?: (menu: Menu, next: HTMLElement | null, wasOpen: boolean) => void
   onClose?: (menu: Menu, reason: MenuCloseReason) => void
   onFocusWithin?: (menu: Menu, previous: HTMLElement | null) => void
   popover?: {
