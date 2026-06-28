@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 3.4.9
+ * @version 3.4.10
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -684,6 +684,11 @@ export default class Menu {
 
     switch (key) {
       case 'Tab':
+        if (shiftKey && this.#triggerElement && !this.#isSubmenu) {
+          event.stopPropagation();
+          shouldPrevent = true;
+        }
+
         this.#toggle(false, {
           closeReason: shiftKey ? 'shift-tab' : 'tab',
           restoreFocus: shiftKey,
