@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 3.4.7
+ * @version 3.4.8
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -499,7 +499,18 @@ export default class Menu {
       return;
     }
 
-    const next = event.target;
+    const { currentTarget: current, target: next } = event;
+
+    if (!(current instanceof HTMLElement)) {
+      return;
+    }
+
+    if (
+      current !== this.#rootElement &&
+      this.#listElementsAll.indexOf(current)
+    ) {
+      return;
+    }
 
     if (this.#triggerElement) {
       this.#settings.onBlurWithin(
@@ -508,9 +519,6 @@ export default class Menu {
         this.#wasOpen,
       );
       this.#wasOpen = false;
-    }
-
-    if (this.#triggerElement) {
       this.#toggle(false);
     } else {
       this.#submenus.forEach((submenu) => {
@@ -973,16 +981,16 @@ export default class Menu {
           ...target.popover?.menu,
           ...(source.popover?.menu ?? {}),
           middleware: Object.assign(
-            [...(target.popover?.menu?.middleware ?? [])],
-            [...(source.popover?.menu?.middleware ?? [])],
+            target.popover?.menu?.middleware,
+            source.popover?.menu?.middleware,
           ),
         },
         submenu: {
           ...target.popover?.submenu,
           ...(source.popover?.submenu ?? {}),
           middleware: Object.assign(
-            [...(target.popover?.submenu?.middleware ?? [])],
-            [...(source.popover?.submenu?.middleware ?? [])],
+            target.popover?.submenu?.middleware,
+            source.popover?.submenu?.middleware,
           ),
         },
       },
