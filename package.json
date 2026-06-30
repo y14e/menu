@@ -1,6 +1,6 @@
 {
   "name": "@y14e/menu",
-  "version": "3.4.11",
+  "version": "3.4.12",
   "description": "WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript",
   "type": "module",
   "main": "./dist/index.cjs",
