@@ -3,7 +3,7 @@
  * WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript.
  * Supports checkbox item, radio item, and infinitely nested menus.
  *
- * @version 3.4.13
+ * @version 3.4.15
  * @author Yusuke Kamiyamane
  * @license MIT
  * @copyright Copyright (c) Yusuke Kamiyamane
@@ -42,13 +42,13 @@ export interface MenuOptions {
     readonly duration?: number;
   };
   readonly delay?: number;
-  readonly onBlurWithin?: (
+  readonly _onBlurWithin?: (
     menu: Menu,
     next: HTMLElement | null,
     wasOpen: boolean,
   ) => void;
-  readonly onClose?: (menu: Menu, reason: MenuCloseReason) => void;
-  readonly onFocusWithin?: (menu: Menu, previous: HTMLElement | null) => void;
+  readonly _onClose?: (menu: Menu, reason: _MenuCloseReason) => void;
+  readonly _onFocusWithin?: (menu: Menu, previous: HTMLElement | null) => void;
   readonly popover?: {
     readonly menu?: MenuPopoverOptions;
     readonly submenu?: MenuPopoverOptions;
@@ -64,7 +64,7 @@ export interface MenuOptions {
   };
 }
 
-export type MenuCloseReason =
+export type _MenuCloseReason =
   | 'escape'
   | 'outside'
   | 'shift-tab'
@@ -98,9 +98,9 @@ export default class Menu {
   #defaults = {
     animation: { duration: 300 },
     delay: 200,
-    onBlurWithin: () => {},
-    onClose: () => {},
-    onFocusWithin: () => {},
+    _onBlurWithin: () => {},
+    _onClose: () => {},
+    _onFocusWithin: () => {},
     popover: {
       menu: {
         arrow: true,
@@ -218,10 +218,14 @@ export default class Menu {
     }
 
     this.#itemElements.forEach((item) => {
-      const role = item.role;
-      role === 'menuitemcheckbox'
-        ? this.#checkboxItemElements.push(item)
-        : role === 'menuitemradio' && this.#radioItemElements.push(item);
+      switch (item.role) {
+        case 'menuitemcheckbox':
+          this.#checkboxItemElements.push(item);
+          break;
+        case 'menuitemradio':
+          this.#radioItemElements.push(item);
+          break;
+      }
     });
 
     this.#radioItemElements.forEach((item) => {
@@ -320,7 +324,7 @@ export default class Menu {
     });
   }
 
-  isOpen(): boolean {
+  _isOpen(): boolean {
     return this.#getTrigger()?.ariaExpanded === 'true';
   }
 
@@ -338,19 +342,18 @@ export default class Menu {
   #initialize(): void {
     this.#controller = new AbortController();
     const { signal } = this.#controller;
+    const trigger = this.#getTrigger();
 
     if (!this.#isSubmenu) {
       document.addEventListener('pointerdown', this.#_onOutsidePointerDown, {
         signal,
       });
+      const elements = [...this.#listElementsAll];
+      trigger && elements.unshift(trigger);
 
-      [this.#rootElement, ...this.#listElementsAll].forEach((element) => {
-        element.addEventListener('focusin', this.#onRootFocusIn, {
-          signal,
-        });
-        element.addEventListener('focusout', this.#onRootFocusOut, {
-          signal,
-        });
+      elements.forEach((element) => {
+        element.addEventListener('focusin', this.#onRootFocusIn, { signal });
+        element.addEventListener('focusout', this.#onRootFocusOut, { signal });
       });
     }
 
@@ -359,7 +362,6 @@ export default class Menu {
     }
 
     saveAttributes([this.#listElement], ['aria-labelledby', 'id', 'role']);
-    const trigger = this.#getTrigger();
 
     if (trigger && this.#triggerElement) {
       saveAttributes(
@@ -387,15 +389,11 @@ export default class Menu {
         trigger.style.setProperty('pointer-events', 'none');
       }
 
-      trigger.addEventListener('keydown', this.#onTriggerKeyDown, {
-        signal,
-      });
+      trigger.addEventListener('keydown', this.#onTriggerKeyDown, { signal });
       this.#triggerElement.addEventListener(
         'pointerdown',
         this.#onTriggerPointerDown,
-        {
-          signal,
-        },
+        { signal },
       );
       addTokenToAttribute(this.#listElement, 'aria-labelledby', trigger.id);
     }
@@ -497,23 +495,16 @@ export default class Menu {
       return;
     }
 
-    const { currentTarget: current, target: next } = event;
+    const next = event.target;
 
     if (this.#triggerElement) {
-      /*
-      if (
-        !(current instanceof HTMLElement) ||
-        !this.#listElementsAll.indexOf(current)
-      ) {
-      */
-        this.#settings.onBlurWithin(
-          this,
-          next instanceof HTMLElement ? next : null,
-          this.#wasOpen,
-        );
-        this.#wasOpen = false;
-        this.#toggle(false);
-      /* } */
+      this.#settings._onBlurWithin(
+        this,
+        next instanceof HTMLElement ? next : null,
+        this.#wasOpen,
+      );
+      this.#wasOpen = false;
+      this.#toggle(false);
     } else {
       this.#submenus.forEach((submenu) => {
         submenu.#toggle(false);
@@ -538,7 +529,7 @@ export default class Menu {
     if (previous) {
       previous.#raf(() => {
         previous.#onRootBlurWithin(event);
-        previous.isOpen() && previous.#toggle(false);
+        previous._isOpen() && previous.#toggle(false);
       }, 0);
     }
 
@@ -548,11 +539,13 @@ export default class Menu {
   #onRootFocusOut = (event: FocusEvent): void => {
     const next = event.relatedTarget;
 
-    if (
-      !(next instanceof HTMLElement) ||
-      !Menu.#menus.some((menu) => menu.#containsRoot(next))
-    ) {
-      this.#onRootBlurWithin(event);
+    if (next instanceof HTMLElement) {
+      !Menu.#menus.some((menu) => menu.#containsRoot(next)) &&
+        this.#onRootBlurWithin(event);
+    } else {
+      const target = event.currentTarget;
+      (target === this.#getTrigger() || target === this.#listElement) &&
+        this.#onRootBlurWithin(event);
     }
   };
 
@@ -562,7 +555,7 @@ export default class Menu {
     // DO NOT REMOVE: This RAF is required for order of blur and focus.
     this.#raf(() => {
       this.#triggerElement &&
-        this.#settings.onFocusWithin(
+        this.#settings._onFocusWithin(
           this,
           previous instanceof HTMLElement ? previous : null,
         );
@@ -572,7 +565,7 @@ export default class Menu {
 
   #onTriggerPointerDown = (event: PointerEvent): void => {
     this.#toggle(
-      this.#isPortal ? event.target === this.#triggerElement : !this.isOpen(),
+      this.#isPortal ? event.target === this.#triggerElement : !this._isOpen(),
       {
         closeReason: 'trigger',
         initialFocus: 'first',
@@ -610,7 +603,7 @@ export default class Menu {
       case 'Enter':
       case ' ':
         shouldPrevent = true;
-        this.#toggle(!this.isOpen(), {
+        this.#toggle(!this._isOpen(), {
           closeReason: 'trigger',
           initialFocus: 'first',
           restoreFocus: true,
@@ -771,7 +764,7 @@ export default class Menu {
   #toggle(
     isOpen: boolean,
     options: {
-      closeReason?: MenuCloseReason;
+      closeReason?: _MenuCloseReason;
       initialFocus?: 'first' | 'last' | false;
       isPointer?: boolean;
       restoreFocus?: boolean;
@@ -908,7 +901,7 @@ export default class Menu {
     );
 
     if (!this.#isSubmenu && !isOpen) {
-      this.#settings.onClose(this, closeReason);
+      this.#settings._onClose(this, closeReason);
     }
 
     if (isOpen) {
