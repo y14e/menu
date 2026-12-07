@@ -25,10 +25,10 @@ import Menu from 'https://esm.unpkg.com/@y14e/menu@3.4.15';
 ## Usage
 
 ```ts
-new Menu(root, options);
+new Menu(element, options);
 // => Menu
 //
-// root: HTMLElement
+// element: HTMLElement
 // options (optional): MenuOptions
 
 ```
@@ -71,7 +71,7 @@ interface MenuPopoverOptions {
 Override the global default settings applied to all menu instances.
 
 ```ts
-import Menu from '@y14e/menu';
+import { Menu }  from '@y14e/menu';
 
 Menu.defaults = {
   delay: 500,
