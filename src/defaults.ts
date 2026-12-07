@@ -2,7 +2,9 @@ import { flip, offset, shift } from '@floating-ui/dom';
 import type { MenuOptions as Options } from './types';
 
 export const defaults = {
-  animation: { duration: 300 },
+  animation: {
+    duration: 300,
+  },
   delay: 200,
   popover: {
     menu: {

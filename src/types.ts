@@ -28,7 +28,3 @@ interface MenuPopoverOptions {
 }
 
 export type Placement = (typeof PLACEMENTS)[number];
-
-export interface InternalOptions {
-  readonly isSubmenu?: boolean;
-}

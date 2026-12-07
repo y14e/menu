@@ -1,83 +1,68 @@
-import type { MiddlewareData } from '@floating-ui/dom';
-import * as fu from '@floating-ui/dom';
+import * as fui from '@floating-ui/dom';
 import { addAttributeToken, restoreAttributes, saveAttributes } from '@y14e/attribute-utils';
+import { generateBase62Random } from '@y14e/basen';
 import { createPortal } from '@y14e/portal';
 import { createRovingTabIndex } from '@y14e/roving-tabindex';
 import { getActiveElement } from 'power-focusable';
 import { defaults } from './defaults';
 import { resolveOptions } from './options';
-import type { InternalOptions, MenuOptions, Placement } from './types';
-
-// -----------------------------------------------------------------------------
-// APIs
-// -----------------------------------------------------------------------------
+import type { MenuOptions } from './types';
 
 export class Menu {
   static defaults: Partial<MenuOptions> = {};
   static #menus: Menu[] = [];
+  static #_isSubmenu = false;
 
-  #rootElement!: HTMLElement;
+  #element!: HTMLElement;
   #settings!: MenuOptions;
   #isSubmenu!: boolean;
   #triggerElement!: HTMLElement | null;
   #listElement!: HTMLElement | null;
-  #listElementsAll: HTMLElement[] = [];
   #itemElements!: HTMLElement[];
   #checkboxItemElements: HTMLElement[] = [];
   #radioItemElements: HTMLElement[] = [];
   #radioItemElementsByGroup = new WeakMap<HTMLElement, HTMLElement[]>();
   #arrowElement!: HTMLElement | null;
+  #insideElements: HTMLElement[] = [];
   #controller: AbortController | null = null;
   #cleanupPopover: (() => void) | null = null;
   #cleanupPortal: (() => void) | null = null;
   #cleanupRovingTabIndex: (() => void) | null = null;
-  #timers: number[] = [];
   #animation: Animation | null = null;
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
   #isDestroyed = false;
 
-  constructor(root: HTMLElement, options?: MenuOptions);
+  constructor(element: HTMLElement, options: Partial<MenuOptions> = {}) {
+    this.#isSubmenu = Menu.#_isSubmenu;
+    Menu.#_isSubmenu = false;
 
-  /**
-   * @internal Internal constructor
-   */
-  constructor(root: HTMLElement, options?: MenuOptions, _internal?: InternalOptions);
-
-  constructor(
-    root: HTMLElement,
-    options: Partial<MenuOptions> = {},
-    _internal: InternalOptions = {},
-  ) {
-    if (!(root instanceof HTMLElement)) {
-      throw new TypeError('Invalid root element');
+    if (!(element instanceof HTMLElement)) {
+      throw new TypeError('Invalid element');
     }
 
-    if (root.hasAttribute('data-menu-initialized')) {
+    if (element.hasAttribute('data-menu-initialized')) {
       console.warn('Already initialized');
       return;
     }
 
-    this.#rootElement = root;
+    this.#element = element;
     this.#settings = resolveOptions(resolveOptions(defaults, Menu.defaults), options);
-    matchMedia('(prefers-reduced-motion: reduce)').matches &&
-      Object.assign(this.#settings.animation, { duration: 0 });
-    const { isSubmenu = false } = _internal;
-    this.#isSubmenu = isSubmenu;
+
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.#settings.animation.duration = 0;
+    }
+
     const { selector } = this.#settings;
-    this.#triggerElement = this.#rootElement.querySelector<HTMLElement>(
+    this.#triggerElement = this.#element.querySelector<HTMLElement>(
       selector[this.#isSubmenu ? 'item' : 'trigger'],
     );
-    this.#listElement = this.#rootElement.querySelector<HTMLElement>(selector.list);
+    this.#listElement = this.#element.querySelector<HTMLElement>(selector.list);
 
     if (!this.#listElement) {
       console.warn('Missing list element');
       return;
     }
-
-    this.#listElementsAll = [
-      ...this.#rootElement.querySelectorAll<HTMLElement>(`${selector.list}`),
-    ];
 
     this.#itemElements = [
       ...this.#listElement.querySelectorAll<HTMLElement>(
@@ -90,7 +75,7 @@ export class Menu {
       return;
     }
 
-    this.#itemElements.forEach((item) => {
+    for (const item of this.#itemElements) {
       switch (item.role) {
         case 'menuitemcheckbox':
           this.#checkboxItemElements.push(item);
@@ -99,35 +84,49 @@ export class Menu {
           this.#radioItemElements.push(item);
           break;
       }
-    });
+    }
 
-    this.#radioItemElements.forEach((item) => {
+    for (const item of this.#radioItemElements) {
       let group = item.closest<HTMLElement>(selector.group);
 
-      if (!group || !this.#rootElement.contains(group)) {
-        group = this.#rootElement;
+      if (!group || !this.#element.contains(group)) {
+        group = this.#element;
       }
 
       const items = this.#radioItemElementsByGroup.get(group) ?? [];
       items.push(item);
       this.#radioItemElementsByGroup.set(group, items);
-    });
+    }
 
-    const settings = this.#settings.popover[this.#isSubmenu ? 'submenu' : 'menu'];
+    const settings = this.#settings.popover[!this.#isSubmenu ? 'menu' : 'submenu'];
 
     if (settings.arrow) {
       this.#arrowElement = document.createElement('div');
       this.#arrowElement.setAttribute('data-menu-arrow', '');
       this.#listElement.appendChild(this.#arrowElement);
       const middleware = settings.middleware;
-      const index = middleware.findIndex((m) => m.name === 'arrow');
+      const index = middleware.findIndex((v) => v.name === 'arrow');
       index >= 0 && middleware.splice(index, 1);
-      Object.assign(middleware, [...middleware, fu.arrow({ element: this.#arrowElement })]);
+      Object.assign(middleware, [...middleware, fui.arrow({ element: this.#arrowElement })]);
     } else {
       this.#arrowElement = null;
     }
 
+    this.#insideElements = [
+      this.#element,
+      ...this.#element.querySelectorAll<HTMLElement>(`${selector.list}`),
+    ];
     this.#initialize();
+  }
+
+  static #create(element: HTMLElement, options: MenuOptions): Menu {
+    Menu.#_isSubmenu = true;
+
+    try {
+      return new Menu(element, options);
+    } finally {
+      Menu.#_isSubmenu = false;
+    }
   }
 
   close(): void {
@@ -148,15 +147,9 @@ export class Menu {
     this.#cleanupPortal = null;
     this.#cleanupPopover?.();
     this.#cleanupPopover = null;
-
-    this.#timers.forEach((timer) => {
-      cancelAnimationFrame(timer);
-    });
-
-    this.#timers.length = 0;
     this.#clearSubmenuTimer();
-    Menu.#menus = Menu.#menus.filter((m) => m !== this);
-    this.#submenus && (await Promise.all(this.#submenus.map((s) => s.destroy())));
+    Menu.#menus = Menu.#menus.filter((v) => v !== this);
+    this.#submenus && (await Promise.all(this.#submenus.map((v) => v.destroy())));
 
     if (!force) {
       try {
@@ -171,17 +164,14 @@ export class Menu {
     trigger && elements.push(trigger);
     this.#listElement && elements.push(this.#listElement);
     restoreAttributes(elements);
+    this.#insideElements.length = 0;
     this.#triggerElement = null;
     this.#listElement = null;
-    this.#listElementsAll.length = 0;
     this.#itemElements.length = 0;
     this.#checkboxItemElements.length = 0;
     this.#radioItemElements.length = 0;
     this.#arrowElement = null;
-
-    ['focus-within', 'initialized'].forEach((name) => {
-      this.#rootElement.removeAttribute(`data-menu-${name}`);
-    });
+    this.#element.removeAttribute(`data-menu-initialized`);
   }
 
   open(): void {
@@ -195,13 +185,10 @@ export class Menu {
 
     if (!this.#isSubmenu) {
       document.addEventListener('pointerdown', this.#_onOutsidePointerDown, { signal });
-      const elements = [...this.#listElementsAll];
-      trigger && elements.unshift(trigger);
 
-      elements.forEach((element) => {
-        element.addEventListener('focusin', this.#onRootFocusIn, { signal });
-        element.addEventListener('focusout', this.#onRootFocusOut, { signal });
-      });
+      for (const inside of this.#insideElements) {
+        inside.addEventListener('focusout', this.#onInsideFocusOut, { signal });
+      }
     }
 
     if (!this.#listElement) {
@@ -210,7 +197,7 @@ export class Menu {
 
     saveAttributes(this.#listElement, ['aria-labelledby', 'id', 'role']);
 
-    if (trigger && this.#triggerElement) {
+    if (trigger) {
       saveAttributes(trigger, [
         'aria-controls',
         'aria-disabled',
@@ -220,7 +207,7 @@ export class Menu {
         'style',
         'tabindex',
       ]);
-      const id = Math.random().toString(36).slice(-8);
+      const id = generateBase62Random(4);
       this.#listElement.id ||= `menu-list-${id}`;
       addAttributeToken(trigger, 'aria-controls', this.#listElement.id);
       trigger.setAttribute('aria-expanded', 'false');
@@ -234,7 +221,7 @@ export class Menu {
       }
 
       trigger.addEventListener('keydown', this.#onTriggerKeyDown, { signal });
-      this.#triggerElement.addEventListener('click', this.#onTriggerClick, { signal });
+      trigger.addEventListener('click', this.#onTriggerClick, { signal });
       addAttributeToken(this.#listElement, 'aria-labelledby', trigger.id);
     }
 
@@ -248,36 +235,37 @@ export class Menu {
       'tabindex',
     ]);
 
-    this.#itemElements.forEach((item) => {
+    for (const item of this.#itemElements) {
       const parent = item.parentElement;
       const isDisabled = item.hasAttribute('disabled') || item.tabIndex < 0;
 
       if (parent?.querySelector(this.#settings.selector.list)) {
-        this.#submenus.push(new Menu(parent, this.#settings, { isSubmenu: true }));
+        const submenu = Menu.#create(parent, this.#settings);
+        submenu && this.#submenus.push(submenu);
       } else if (isDisabled) {
         item.setAttribute('aria-disabled', 'true');
         item.setAttribute('data-menu-disabled', '');
         item.style.setProperty('pointer-events', 'none');
       }
 
-      [this.#checkboxItemElements, this.#radioItemElements].every((list) => !list.includes(item)) &&
+      [...this.#checkboxItemElements, ...this.#radioItemElements].includes(item) ||
         item.setAttribute('role', 'menuitem');
 
       if (this.#triggerElement) {
         item.addEventListener('pointerenter', this.#onItemPointerEnter, { signal });
         item.addEventListener('pointerleave', this.#onItemPointerLeave, { signal });
       }
-    });
+    }
 
-    this.#checkboxItemElements.forEach((item) => {
+    for (const item of this.#checkboxItemElements) {
       item.setAttribute('role', 'menuitemcheckbox');
       item.addEventListener('click', this.#onCheckboxItemClick, { signal });
-    });
+    }
 
-    this.#radioItemElements.forEach((item) => {
+    for (const item of this.#radioItemElements) {
       item.setAttribute('role', 'menuitemradio');
       item.addEventListener('click', this.#onRadioItemClick, { signal });
-    });
+    }
 
     const { item, list } = this.#settings.selector;
     this.#cleanupRovingTabIndex = createRovingTabIndex(this.#listElement, {
@@ -289,17 +277,13 @@ export class Menu {
       wrap: true,
     });
     Menu.#menus.push(this);
-    !this.#isSubmenu && this.#rootElement.setAttribute('data-menu-initialized', '');
+    this.#isSubmenu || this.#element.setAttribute('data-menu-initialized', '');
   }
 
   #_onOutsidePointerDown = (event: PointerEvent): void => {
     const paths = event.composedPath();
 
-    if (
-      ![this.#rootElement, ...this.#listElementsAll].some(
-        (element) => element && paths.includes(element),
-      )
-    ) {
+    if (!this.#insideElements.some((v) => v && paths.includes(v))) {
       this.#onOutsidePointerDown();
     }
   };
@@ -308,39 +292,35 @@ export class Menu {
     this.#toggle(false);
   };
 
-  #onRootBlurWithin = (): void => {
+  #onInsideBlurWithin = (): void => {
     if (this.#triggerElement) {
       this.#toggle(false);
     } else {
-      this.#submenus.forEach((submenu) => {
-        submenu.#toggle(false);
-      });
+      this.#submenus.map((v) => v.#toggle(false));
     }
   };
 
-  #onRootFocusIn = (): void => {};
-
-  #onRootFocusOut = (event: FocusEvent): void => {
+  #onInsideFocusOut = (event: FocusEvent): void => {
     const next = event.relatedTarget;
 
     if (next instanceof HTMLElement) {
       if (
-        [this.#rootElement, ...this.#listElementsAll].some((element) => element?.contains(next)) &&
+        this.#insideElements.some((v) => v?.contains(next)) &&
         !next.hasAttribute('data-portal-sentinel')
       ) {
         return;
       }
     }
 
-    this.#onRootBlurWithin();
+    this.#onInsideBlurWithin();
   };
 
   #onTriggerClick = (event: MouseEvent) => {
     event.preventDefault();
     this.#toggle(
-      this.#isSubmenu
-        ? event.currentTarget === this.#triggerElement
-        : this.#triggerElement?.ariaExpanded !== 'true',
+      !this.#isSubmenu
+        ? this.#triggerElement?.ariaExpanded !== 'true'
+        : event.currentTarget === this.#triggerElement,
     );
   };
 
@@ -430,10 +410,7 @@ export class Menu {
     }
 
     this.#submenuTimer = setTimeout(() => {
-      this.#submenus.forEach((submenu) => {
-        submenu.#toggle(submenu.#triggerElement === item);
-      });
-
+      this.#submenus.map((v) => v.#toggle(v.#triggerElement === item));
       item.focus();
     }, this.#settings.delay);
   };
@@ -459,32 +436,26 @@ export class Menu {
       return;
     }
 
-    const group = item.closest<HTMLElement>(this.#settings.selector.group) ?? this.#rootElement;
-
-    this.#radioItemElementsByGroup.get(group)?.forEach((i) => {
-      i.setAttribute('aria-checked', `${i === item}`);
-    });
+    this.#radioItemElementsByGroup
+      .get(item.closest<HTMLElement>(this.#settings.selector.group) ?? this.#element)
+      ?.map((v) => v.setAttribute('aria-checked', `${v === item}`));
   };
 
-  #toggle(isOpen: boolean): void {
-    if (this.#triggerElement?.ariaExpanded === `${isOpen}`) {
+  #toggle(shouldOpen: boolean): void {
+    if (this.#triggerElement?.ariaExpanded === `${shouldOpen}`) {
       return;
     }
 
-    this.#triggerElement?.setAttribute('aria-expanded', `${isOpen}`);
+    this.#triggerElement?.setAttribute('aria-expanded', `${shouldOpen}`);
 
-    if (isOpen) {
-      Menu.#menus
-        .filter((m) => !m.#containsRoot(this.#rootElement))
-        .forEach((menu) => {
-          menu.close();
-        });
+    if (shouldOpen) {
+      Menu.#menus.filter((v) => !v.#containsInside(this.#element)).map((v) => v.close());
 
       if (!this.#listElement) {
         return;
       }
 
-      if (!this.#isSubmenu && this.#triggerElement /* || !this.#isPortal */) {
+      if (!this.#isSubmenu && this.#triggerElement) {
         const style = this.#listElement.style;
         style.setProperty('position', 'fixed');
         this.#cleanupPortal = createPortal(this.#listElement);
@@ -492,7 +463,6 @@ export class Menu {
       }
 
       requestAnimationFrame(() => this.#listElement?.setAttribute('data-menu-open', ''));
-
       const { style } = this.#listElement;
       style.setProperty('display', 'block');
       style.setProperty('opacity', '0');
@@ -506,61 +476,8 @@ export class Menu {
         return;
       }
 
-      this.#triggerElement && this.#containsRoot(active) && this.#triggerElement.focus();
+      this.#triggerElement && this.#containsInside(active) && this.#triggerElement.focus();
     }
-
-    /*
-    const trigger = this.#getTrigger();
-    const isChange = trigger?.ariaExpanded !== String(isOpen);
-    isChange && trigger?.setAttribute('aria-expanded', String(isOpen));
-
-    if (isOpen) {
-      if (isChange) {
-        Menu.#menus
-          .filter((m) => !m.#containsRoot(this.#rootElement))
-          .forEach((menu) => {
-            menu.#toggle(false);
-          });
-
-        if (!this.#listElement) {
-          return;
-        }
-
-        if (!this.#isPortal || (!this.#isSubmenu && this.#triggerElement)) {
-          const style = this.#listElement.style;
-          style.setProperty('position', 'fixed');
-
-          if (!this.#cleanupPortal) {
-            this.#cleanupPortal = createPortal(this.#listElement);
-          }
-
-          this.#raf(() => style.removeProperty('position'), 3);
-        }
-
-        this.#raf(
-          () => this.#listElement?.setAttribute('data-menu-open', ''),
-          4,
-        );
-        const { style } = this.#listElement;
-        style.setProperty('display', 'block');
-        style.setProperty('opacity', '0');
-        this.#triggerElement && this.#updatePopover();
-      }
-
-      initialFocus &&
-        this.#itemElements
-          .filter(isFocusable)
-          .at(initialFocus === 'first' ? 0 : -1)
-          ?.focus({ focusVisible: !isPointer });
-    } else {
-      isChange && this.#clearSubmenuTimer();
-      restoreFocus && this.#focusTrigger(isPointer);
-    }
-
-    if (!isChange) {
-      return;
-    }
-    */
 
     // Skip if not in popover mode
     if (!this.#triggerElement) {
@@ -571,7 +488,7 @@ export class Menu {
       return;
     }
 
-    if (!isOpen) {
+    if (!shouldOpen) {
       this.#listElement.removeAttribute('data-menu-open');
       this.#cleanupPopover?.();
       this.#cleanupPopover = null;
@@ -580,7 +497,7 @@ export class Menu {
     const opacity = getComputedStyle(this.#listElement).getPropertyValue('opacity');
     this.#animation?.cancel();
     const animation = this.#listElement.animate(
-      { opacity: isOpen ? [opacity, '1'] : [opacity, '0'] },
+      { opacity: shouldOpen ? [opacity, '1'] : [opacity, '0'] },
       { duration: this.#settings.animation.duration, easing: 'ease' },
     );
     this.#animation = animation;
@@ -609,20 +526,23 @@ export class Menu {
 
         const { style } = this.#listElement;
 
-        if (!isOpen) {
+        if (!shouldOpen) {
           this.#cleanupPortal?.();
           this.#cleanupPortal = null;
           this.#listElement.removeAttribute('data-menu-placement');
           style.setProperty('display', 'none');
 
-          ['left', 'top', 'transform-origin'].forEach((name) => {
+          for (const name of ['left', 'top', 'transform-origin'] as const) {
             style.removeProperty(name);
-          });
+          }
 
-          this.#arrowElement &&
-            ['left', 'top', 'rotate'].forEach((name) => {
-              this.#arrowElement?.style.removeProperty(name);
-            });
+          if (!this.#arrowElement) {
+            return;
+          }
+
+          for (const name of ['left', 'top', 'rotate'] as const) {
+            this.#arrowElement.style.removeProperty(name);
+          }
         }
 
         style.removeProperty('opacity');
@@ -638,10 +558,8 @@ export class Menu {
     }
   }
 
-  #containsRoot(element: HTMLElement): boolean {
-    return (
-      this.#rootElement.contains(element) || this.#listElementsAll.some((l) => l.contains(element))
-    );
+  #containsInside(element: HTMLElement): boolean {
+    return this.#insideElements.some((v) => v.contains(element));
   }
 
   #updatePopover(): void {
@@ -655,31 +573,22 @@ export class Menu {
       }
 
       const options = this.#settings.popover[this.#isSubmenu ? 'submenu' : 'menu'];
-      fu.computePosition(this.#triggerElement, this.#listElement, {
-        ...options,
-        placement: options.placement as Placement,
-      }).then(
-        ({
-          x: listX,
-          y: listY,
-          placement,
-          middlewareData,
-        }: {
-          x: number;
-          y: number;
-          placement: Placement;
-          middlewareData: MiddlewareData;
-        }) => {
+      fui
+        .computePosition(this.#triggerElement, this.#listElement, {
+          ...options,
+          placement: options.placement,
+        })
+        .then(({ x: lx, y: ly, placement, middlewareData }) => {
           if (!this.#listElement) {
             return;
           }
 
-          const { style: listStyle } = this.#listElement;
-          listStyle.setProperty('left', `${listX}px`);
-          listStyle.setProperty('top', `${listY}px`);
+          const { style: ls } = this.#listElement;
+          ls.setProperty('left', `${lx}px`);
+          ls.setProperty('top', `${ly}px`);
           this.#listElement.setAttribute('data-menu-placement', placement);
           this.#settings.popover.transformOrigin &&
-            listStyle.setProperty(
+            ls.setProperty(
               'transform-origin',
               {
                 bottom: '50% 0',
@@ -702,14 +611,16 @@ export class Menu {
             return;
           }
 
-          const arrowX = middlewareData.arrow?.x;
-          const arrowY = middlewareData.arrow?.y;
-          const { style: arrowStyle } = this.#arrowElement;
-          arrowStyle.setProperty('left', arrowX ? `${arrowX}px` : '');
-          arrowStyle.setProperty(
-            'top',
-            arrowY ? `${arrowY - this.#arrowElement.offsetHeight / 2}px` : '',
-          );
+          const { arrow } = middlewareData;
+
+          if (!arrow) {
+            return;
+          }
+
+          const { x: ax, y: ay } = arrow;
+          const { style: as } = this.#arrowElement;
+          ax && as.setProperty('left', `${ax}px`);
+          ay && as.setProperty('top', `${ay - this.#arrowElement.offsetHeight / 2}px`);
           const side = placement.split('-')[0];
 
           if (!side) {
@@ -727,30 +638,21 @@ export class Menu {
             return;
           }
 
-          arrowStyle.setProperty(styles.position, `${this.#arrowElement.offsetWidth / -2}px`);
-          arrowStyle.setProperty('rotate', styles.rotate);
-        },
-      );
+          as.setProperty(styles.position, `${this.#arrowElement.offsetWidth / -2}px`);
+          as.setProperty('rotate', styles.rotate);
+        });
     };
 
     if (!this.#cleanupPopover) {
-      this.#cleanupPopover = fu.autoUpdate(this.#triggerElement, this.#listElement, compute);
+      this.#cleanupPopover = fui.autoUpdate(this.#triggerElement, this.#listElement, compute);
     }
   }
 }
-
-// -----------------------------------------------------------------------------
-// Utils
-// -----------------------------------------------------------------------------
 
 function isFocusable(element: HTMLElement): boolean {
   return !element.hasAttribute('data-menu-disabled') && !element.hasAttribute('disabled');
 }
 
-// -----------------------------------------------------------------------------
-// Exports
-// -----------------------------------------------------------------------------
-
-export const flip = fu.flip;
-export const offset = fu.offset;
-export const shift = fu.shift;
+export const flip = fui.flip;
+export const offset = fui.offset;
+export const shift = fui.shift;
