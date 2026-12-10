@@ -53,11 +53,11 @@ export class Menu {
       this.#settings.animation.duration = 0;
     }
 
-    const { selector } = this.#settings;
+    const { trigger, item, list, group } = this.#settings.selector;
     this.#triggerElement = this.#element.querySelector<HTMLElement>(
-      selector[this.#isSubmenu ? 'item' : 'trigger'],
+      !this.#isSubmenu ? trigger : item,
     );
-    this.#listElement = this.#element.querySelector<HTMLElement>(selector.list);
+    this.#listElement = this.#element.querySelector<HTMLElement>(list);
 
     if (!this.#listElement) {
       console.warn('Missing list element');
@@ -65,9 +65,7 @@ export class Menu {
     }
 
     this.#itemElements = [
-      ...this.#listElement.querySelectorAll<HTMLElement>(
-        `${selector.item}:not(:scope ${selector.list} *)`,
-      ),
+      ...this.#listElement.querySelectorAll<HTMLElement>(`${item}:not(:scope ${list} *)`),
     ];
 
     if (!this.#itemElements.length) {
@@ -87,15 +85,15 @@ export class Menu {
     }
 
     for (const item of this.#radioItemElements) {
-      let group = item.closest<HTMLElement>(selector.group);
+      let g = item.closest<HTMLElement>(group);
 
-      if (!group || !this.#element.contains(group)) {
-        group = this.#element;
+      if (!g || !this.#element.contains(g)) {
+        g = this.#element;
       }
 
-      const items = this.#radioItemElementsByGroup.get(group) ?? [];
+      const items = this.#radioItemElementsByGroup.get(g) ?? [];
       items.push(item);
-      this.#radioItemElementsByGroup.set(group, items);
+      this.#radioItemElementsByGroup.set(g, items);
     }
 
     const settings = this.#settings.popover[!this.#isSubmenu ? 'menu' : 'submenu'];
@@ -114,7 +112,7 @@ export class Menu {
 
     this.#insideElements = [
       this.#element,
-      ...this.#element.querySelectorAll<HTMLElement>(`${selector.list}`),
+      ...this.#element.querySelectorAll<HTMLElement>(`${list}`),
     ];
     this.#initialize();
   }
@@ -159,11 +157,9 @@ export class Menu {
 
     this.#animation?.cancel();
     this.#animation = null;
-    const trigger = this.#triggerElement;
-    const elements = this.#itemElements;
-    trigger && elements.push(trigger);
-    this.#listElement && elements.push(this.#listElement);
-    restoreAttributes(elements);
+    this.#triggerElement && restoreAttributes(this.#triggerElement);
+    this.#listElement && restoreAttributes(this.#listElement);
+    restoreAttributes(this.#itemElements);
     this.#insideElements.length = 0;
     this.#triggerElement = null;
     this.#listElement = null;
@@ -181,7 +177,6 @@ export class Menu {
   #initialize(): void {
     this.#controller = new AbortController();
     const { signal } = this.#controller;
-    const trigger = this.#triggerElement;
 
     if (!this.#isSubmenu) {
       document.addEventListener('pointerdown', this.#_onOutsidePointerDown, { signal });
@@ -197,8 +192,8 @@ export class Menu {
 
     saveAttributes(this.#listElement, ['aria-labelledby', 'id', 'role']);
 
-    if (trigger) {
-      saveAttributes(trigger, [
+    if (this.#triggerElement) {
+      saveAttributes(this.#triggerElement, [
         'aria-controls',
         'aria-disabled',
         'aria-expanded',
@@ -209,20 +204,20 @@ export class Menu {
       ]);
       const id = generateBase62Random(4);
       this.#listElement.id ||= `menu-list-${id}`;
-      addAttributeToken(trigger, 'aria-controls', this.#listElement.id);
-      trigger.setAttribute('aria-expanded', 'false');
-      trigger.setAttribute('aria-haspopup', 'true');
-      trigger.id ||= `menu-trigger-${id}`;
+      addAttributeToken(this.#triggerElement, 'aria-controls', this.#listElement.id);
+      this.#triggerElement.setAttribute('aria-expanded', 'false');
+      this.#triggerElement.setAttribute('aria-haspopup', 'true');
+      this.#triggerElement.id ||= `menu-trigger-${id}`;
 
-      if (!isFocusable(trigger)) {
-        trigger.setAttribute('aria-disabled', 'true');
-        trigger.setAttribute('tabindex', '-1');
-        trigger.style.setProperty('pointer-events', 'none');
+      if (!isFocusable(this.#triggerElement)) {
+        this.#triggerElement.setAttribute('aria-disabled', 'true');
+        this.#triggerElement.setAttribute('tabindex', '-1');
+        this.#triggerElement.style.setProperty('pointer-events', 'none');
       }
 
-      trigger.addEventListener('keydown', this.#onTriggerKeyDown, { signal });
-      trigger.addEventListener('click', this.#onTriggerClick, { signal });
-      addAttributeToken(this.#listElement, 'aria-labelledby', trigger.id);
+      this.#triggerElement.addEventListener('keydown', this.#onTriggerKeyDown, { signal });
+      this.#triggerElement.addEventListener('click', this.#onTriggerClick, { signal });
+      addAttributeToken(this.#listElement, 'aria-labelledby', this.#triggerElement.id);
     }
 
     this.#listElement.setAttribute('role', 'menu');
@@ -267,12 +262,12 @@ export class Menu {
       item.addEventListener('click', this.#onRadioItemClick, { signal });
     }
 
-    const { item, list } = this.#settings.selector;
+    const { selector } = this.#settings;
     this.#cleanupRovingTabIndex = createRovingTabIndex(this.#listElement, {
       direction: 'vertical',
       noMemory: true,
       noStart: !!this.#triggerElement,
-      selector: `${item}:not(:scope ${list} *, [data-menu-disabled])`,
+      selector: `${selector.item}:not(:scope ${selector.list} *, [data-menu-disabled])`,
       typeahead: true,
       wrap: true,
     });
@@ -455,15 +450,15 @@ export class Menu {
         return;
       }
 
+      const { style } = this.#listElement;
+
       if (!this.#isSubmenu && this.#triggerElement) {
-        const style = this.#listElement.style;
         style.setProperty('position', 'fixed');
         this.#cleanupPortal = createPortal(this.#listElement);
         requestAnimationFrame(() => style.removeProperty('position'));
       }
 
       requestAnimationFrame(() => this.#listElement?.setAttribute('data-menu-open', ''));
-      const { style } = this.#listElement;
       style.setProperty('display', 'block');
       style.setProperty('opacity', '0');
       this.#triggerElement && this.#updatePopover();
