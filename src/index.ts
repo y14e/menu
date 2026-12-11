@@ -31,6 +31,7 @@ export class Menu {
   #animation: Animation | null = null;
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
+  #isTriggerPointerDown = false;
   #isDestroyed = false;
 
   constructor(element: HTMLElement, options: Partial<MenuOptions> = {}) {
@@ -179,6 +180,8 @@ export class Menu {
     const { signal } = this.#controller;
 
     if (!this.#isSubmenu) {
+      document.addEventListener('pointerdown', this.#onOutsidePointerDown, { signal });
+
       for (const inside of this.#insideElements) {
         inside.addEventListener('focusout', this.#onInsideFocusOut, { signal });
       }
@@ -273,7 +276,22 @@ export class Menu {
     this.#isSubmenu || this.#element.setAttribute('data-menu-initialized', '');
   }
 
+  #onOutsidePointerDown = (event: PointerEvent): void => {
+    const path = event.composedPath();
+    this.#isTriggerPointerDown = !!(this.#triggerElement && path.includes(this.#triggerElement));
+
+    if (this.#insideElements.some((v) => v && path.includes(v))) {
+      return;
+    }
+
+    this.#toggle(false);
+  };
+
   #onInsideFocusOut = (event: FocusEvent): void => {
+    if (this.#isTriggerPointerDown) {
+      return;
+    }
+
     const target = event.relatedTarget;
 
     if (
@@ -284,14 +302,11 @@ export class Menu {
       return;
     }
 
-    if (this.#triggerElement) {
-      this.#toggle(false);
-    } else {
-      this.#submenus.map((v) => v.#toggle(false));
-    }
+    this.#toggle(false);
   };
 
   #onTriggerClick = (event: MouseEvent) => {
+    this.#isTriggerPointerDown = false;
     event.preventDefault();
     this.#toggle(
       !this.#isSubmenu
@@ -418,11 +433,13 @@ export class Menu {
   };
 
   #toggle(shouldOpen: boolean): void {
-    if (this.#triggerElement?.ariaExpanded === `${shouldOpen}`) {
-      return;
-    }
+    if (this.#triggerElement) {
+      if (this.#triggerElement.ariaExpanded === `${shouldOpen}`) {
+        return;
+      }
 
-    this.#triggerElement?.setAttribute('aria-expanded', `${shouldOpen}`);
+      this.#triggerElement.setAttribute('aria-expanded', `${shouldOpen}`);
+    }
 
     if (shouldOpen) {
       Menu.#menus.filter((v) => !v.#containsInside(this.#element)).map((v) => v.close());
@@ -446,6 +463,7 @@ export class Menu {
       this.#itemElements.filter(isFocusable).at(0)?.focus();
     } else {
       this.#clearSubmenuTimer();
+      this.#submenus.map((v) => v.#toggle(false));
       const active = getActiveElement();
 
       if (!(active instanceof HTMLElement)) {
@@ -614,7 +632,24 @@ export class Menu {
             return;
           }
 
-          as.setProperty(styles.position, `${this.#arrowElement.offsetWidth / -2}px`);
+          const { position } = styles;
+
+          switch (position) {
+            case 'bottom':
+              as.removeProperty('top');
+              break;
+            case 'left':
+              as.removeProperty('right');
+              break;
+            case 'right':
+              as.removeProperty('left');
+              break;
+            case 'top':
+              as.removeProperty('bottom');
+              break;
+          }
+
+          as.setProperty(position, `${this.#arrowElement.offsetWidth / -2}px`);
           as.setProperty('rotate', styles.rotate);
         });
     };
