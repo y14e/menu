@@ -179,8 +179,6 @@ export class Menu {
     const { signal } = this.#controller;
 
     if (!this.#isSubmenu) {
-      document.addEventListener('pointerdown', this.#_onOutsidePointerDown, { signal });
-
       for (const inside of this.#insideElements) {
         inside.addEventListener('focusout', this.#onInsideFocusOut, { signal });
       }
@@ -275,39 +273,22 @@ export class Menu {
     this.#isSubmenu || this.#element.setAttribute('data-menu-initialized', '');
   }
 
-  #_onOutsidePointerDown = (event: PointerEvent): void => {
-    const paths = event.composedPath();
+  #onInsideFocusOut = (event: FocusEvent): void => {
+    const target = event.relatedTarget;
 
-    if (!this.#insideElements.some((v) => v && paths.includes(v))) {
-      this.#onOutsidePointerDown();
+    if (
+      target instanceof HTMLElement &&
+      this.#insideElements.some((v) => v.contains(target)) &&
+      !target.hasAttribute('data-portal-sentinel')
+    ) {
+      return;
     }
-  };
 
-  #onOutsidePointerDown = (): void => {
-    this.#toggle(false);
-  };
-
-  #onInsideBlurWithin = (): void => {
     if (this.#triggerElement) {
       this.#toggle(false);
     } else {
       this.#submenus.map((v) => v.#toggle(false));
     }
-  };
-
-  #onInsideFocusOut = (event: FocusEvent): void => {
-    const next = event.relatedTarget;
-
-    if (next instanceof HTMLElement) {
-      if (
-        this.#insideElements.some((v) => v?.contains(next)) &&
-        !next.hasAttribute('data-portal-sentinel')
-      ) {
-        return;
-      }
-    }
-
-    this.#onInsideBlurWithin();
   };
 
   #onTriggerClick = (event: MouseEvent) => {
