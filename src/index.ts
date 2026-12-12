@@ -2,6 +2,7 @@ import type { Side } from '@floating-ui/dom';
 import { arrow, autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { addAttributeToken, restoreAttributes, saveAttributes } from '@y14e/attribute-utils';
 import { generateBase62Random } from '@y14e/basen';
+import { Button } from '@y14e/button';
 import { createPortal } from '@y14e/portal';
 import { createRovingTabIndex } from '@y14e/roving-tabindex';
 import { getActiveElement } from 'power-focusable';
@@ -9,6 +10,10 @@ import { ARROW_STYLES, TRANSFORM_ORIGINS } from './constants';
 import { defaults } from './defaults';
 import { resolveOptions } from './options';
 import type { MenuOptions } from './types';
+
+export interface FocusOptions {
+  focusVisible?: boolean;
+}
 
 export class Menu {
   static defaults: Partial<MenuOptions> = {};
@@ -31,10 +36,12 @@ export class Menu {
   #cleanupPortal: (() => void) | null = null;
   #cleanupRovingTabIndex: (() => void) | null = null;
   #animation: Animation | null = null;
+  #buttons: Button[] = [];
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
   #isInsidePointerDown = false;
   #isTriggerPointerDown = false;
+  #shouldFocusVisible = false;
   #isDestroyed = false;
 
   constructor(element: HTMLElement, options: Partial<MenuOptions> = {}) {
@@ -148,6 +155,7 @@ export class Menu {
     this.#cleanupPopover?.();
     this.#cleanupPopover = null;
     this.#clearSubmenuTimer();
+    this.#buttons.map((v) => v.destroy());
     Menu.#menus = Menu.#menus.filter((v) => v !== this);
     this.#submenus && (await Promise.all(this.#submenus.map((v) => v.destroy())));
 
@@ -181,6 +189,7 @@ export class Menu {
     const { signal } = this.#controller;
 
     if (!this.#isSubmenu) {
+      document.addEventListener('keydown', this.#onDocumentKeyDown, { signal });
       document.addEventListener('pointerdown', this.#onDocumentPointerDown, { signal });
       document.addEventListener('pointerup', this.#onDocumentPointerUp, { signal });
 
@@ -217,8 +226,10 @@ export class Menu {
         this.#triggerElement.style.setProperty('pointer-events', 'none');
       }
 
-      this.#triggerElement.addEventListener('keydown', this.#onTriggerKeyDown, { signal });
       this.#triggerElement.addEventListener('click', this.#onTriggerClick, { signal });
+      this.#triggerElement.addEventListener('keydown', this.#onTriggerKeyDown, { signal });
+      this.#triggerElement.addEventListener('pointerdown', this.#onTriggerPointerDown, { signal });
+      this.#isSubmenu || this.#buttons.push(new Button(this.#triggerElement));
       addAttributeToken(this.#listElement, 'aria-labelledby', this.#triggerElement.id);
     }
 
@@ -252,6 +263,8 @@ export class Menu {
         item.addEventListener('pointerenter', this.#onItemPointerEnter, { signal });
         item.addEventListener('pointerleave', this.#onItemPointerLeave, { signal });
       }
+
+      this.#buttons.push(new Button(item));
     }
 
     for (const item of this.#checkboxItemElements) {
@@ -277,7 +290,12 @@ export class Menu {
     this.#isSubmenu || this.#element.setAttribute('data-menu-initialized', '');
   }
 
+  #onDocumentKeyDown = (): void => {
+    this.#shouldFocusVisible = true;
+  };
+
   #onDocumentPointerDown = (event: PointerEvent): void => {
+    this.#shouldFocusVisible = false;
     const path = event.composedPath();
     this.#isTriggerPointerDown = !!(this.#triggerElement && path.includes(this.#triggerElement));
 
@@ -330,42 +348,20 @@ export class Menu {
   };
 
   #onTriggerKeyDown = (event: KeyboardEvent): void => {
+    this.#shouldFocusVisible = true;
     const { key } = event;
 
-    if (
-      !['Enter', ' ', ...(!this.#isSubmenu ? ['ArrowUp', 'ArrowDown'] : ['ArrowRight'])].includes(
-        key,
-      )
-    ) {
+    if (![...(!this.#isSubmenu ? ['ArrowUp', 'ArrowDown'] : ['ArrowRight'])].includes(key)) {
       return;
     }
 
     event.preventDefault();
     event.stopPropagation();
+    this.#toggle(true, key !== 'ArrowUp' ? 0 : -1);
+  };
 
-    if (key !== 'Enter' && key !== ' ') {
-      this.open();
-    }
-
-    const focusables = this.#itemElements.filter(this.#isFocusable);
-    let index = 0;
-
-    switch (key) {
-      case 'Enter':
-      case ' ':
-        this.#triggerElement?.click();
-        return;
-      case 'ArrowUp':
-        index = -1;
-        break;
-      case 'ArrowRight':
-        return;
-      case 'ArrowDown':
-        index = 0;
-        break;
-    }
-
-    focusables.at(index)?.focus();
+  #onTriggerPointerDown = (): void => {
+    this.#shouldFocusVisible = false;
   };
 
   #onListKeyDown = (event: KeyboardEvent): void => {
@@ -376,34 +372,18 @@ export class Menu {
     }
 
     if (shiftKey && key === 'Tab') {
-      this.close();
+      this.#toggle(false);
       requestAnimationFrame(() => this.#triggerElement?.focus());
       return;
     }
 
-    if (!['Enter', 'Escape', ' ', ...(this.#isSubmenu ? ['ArrowLeft'] : [])].includes(key)) {
+    if (!['Escape', ...(!this.#isSubmenu ? [] : ['ArrowLeft'])].includes(key)) {
       return;
     }
 
     event.preventDefault();
     event.stopPropagation();
-    const active = getActiveElement();
-
-    if (!(active instanceof HTMLElement)) {
-      return;
-    }
-
-    switch (key) {
-      case 'Tab':
-      case 'Escape':
-      case 'ArrowLeft':
-        this.close();
-        return;
-      case 'Enter':
-      case ' ':
-        active.click();
-        return;
-    }
+    this.#toggle(false);
   };
 
   #onItemPointerEnter = (event: PointerEvent): void => {
@@ -416,7 +396,7 @@ export class Menu {
 
     this.#submenuTimer = setTimeout(() => {
       this.#submenus.map((v) => v.#toggle(v.#triggerElement === item));
-      item.focus();
+      item.focus({ focusVisible: false });
     }, this.#settings.delay);
   };
 
@@ -446,7 +426,7 @@ export class Menu {
       ?.map((v) => v.setAttribute('aria-checked', `${v === item}`));
   };
 
-  #toggle(shouldOpen: boolean): void {
+  #toggle(shouldOpen: boolean, initialFocusIndex = 0): void {
     if (this.#triggerElement) {
       if (this.#triggerElement.ariaExpanded === `${shouldOpen}`) {
         return;
@@ -456,7 +436,7 @@ export class Menu {
     }
 
     if (shouldOpen) {
-      Menu.#menus.filter((v) => !v.#containsInside(this.#element)).map((v) => v.close());
+      Menu.#menus.filter((v) => !v.#containsInside(this.#element)).map((v) => v.#toggle(false));
 
       if (!this.#listElement) {
         return;
@@ -473,7 +453,10 @@ export class Menu {
       requestAnimationFrame(() => this.#listElement?.setAttribute('data-menu-open', ''));
       Object.assign(style, { display: 'block', opacity: '0' });
       this.#triggerElement && this.#updatePopover();
-      this.#itemElements.filter(this.#isFocusable).at(0)?.focus();
+      this.#itemElements
+        .filter(this.#isFocusable)
+        .at(initialFocusIndex)
+        ?.focus({ focusVisible: this.#shouldFocusVisible });
     } else {
       this.#clearSubmenuTimer();
       this.#submenus.map((v) => v.#toggle(false));
@@ -483,7 +466,9 @@ export class Menu {
         return;
       }
 
-      this.#triggerElement && this.#containsInside(active) && this.#triggerElement.focus();
+      this.#triggerElement &&
+        this.#containsInside(active) &&
+        this.#triggerElement.focus({ focusVisible: this.#shouldFocusVisible });
     }
 
     // Skip if not in popover mode
