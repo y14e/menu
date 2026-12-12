@@ -21,6 +21,7 @@ export class Menu {
   static defaults: Partial<MenuOptions> = {};
   static #menus: Menu[] = [];
   static #_isSubmenu = false;
+  static #shouldFocusVisible = false;
 
   #element!: HTMLElement;
   #settings!: MenuOptions;
@@ -43,7 +44,6 @@ export class Menu {
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
   #isInsidePointerDown = false;
   #isTriggerPointerDown = false;
-  #shouldFocusVisible = false;
   #isDestroyed = false;
 
   constructor(element: HTMLElement, options: Partial<MenuOptions> = {}) {
@@ -230,7 +230,6 @@ export class Menu {
 
       this.#triggerElement.addEventListener('click', this.#onTriggerClick, { signal });
       this.#triggerElement.addEventListener('keydown', this.#onTriggerKeyDown, { signal });
-      this.#triggerElement.addEventListener('pointerdown', this.#onTriggerPointerDown, { signal });
       this.#isSubmenu || this.#buttons.push(new Button(this.#triggerElement));
       addAttributeToken(this.#listElement, 'aria-labelledby', this.#triggerElement.id);
     }
@@ -293,11 +292,11 @@ export class Menu {
   }
 
   #onDocumentKeyDown = (): void => {
-    this.#shouldFocusVisible = true;
+    Menu.#shouldFocusVisible = true;
   };
 
   #onDocumentPointerDown = (event: PointerEvent): void => {
-    this.#shouldFocusVisible = false;
+    Menu.#shouldFocusVisible = false;
     const path = event.composedPath();
     this.#isTriggerPointerDown = !!(this.#triggerElement && path.includes(this.#triggerElement));
 
@@ -350,7 +349,6 @@ export class Menu {
   };
 
   #onTriggerKeyDown = (event: KeyboardEvent): void => {
-    this.#shouldFocusVisible = true;
     const { key } = event;
 
     if (![...(!this.#isSubmenu ? ['ArrowUp', 'ArrowDown'] : ['ArrowRight'])].includes(key)) {
@@ -360,10 +358,6 @@ export class Menu {
     event.preventDefault();
     event.stopPropagation();
     this.#toggle(true, key !== 'ArrowUp' ? 0 : -1);
-  };
-
-  #onTriggerPointerDown = (): void => {
-    this.#shouldFocusVisible = false;
   };
 
   #onListKeyDown = (event: KeyboardEvent): void => {
@@ -464,7 +458,7 @@ export class Menu {
       this.#itemElements
         .filter(this.#isFocusable)
         .at(initialFocusIndex)
-        ?.focus({ focusVisible: this.#shouldFocusVisible });
+        ?.focus({ focusVisible: Menu.#shouldFocusVisible });
     } else {
       this.#clearSubmenuTimer();
       this.#submenus.map((v) => v.#toggle(false));
@@ -476,7 +470,7 @@ export class Menu {
 
       this.#triggerElement &&
         this.#containsInside(active) &&
-        this.#triggerElement.focus({ focusVisible: this.#shouldFocusVisible });
+        this.#triggerElement.focus({ focusVisible: Menu.#shouldFocusVisible });
     }
 
     // Skip if not in popover mode
