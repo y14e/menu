@@ -1,8 +1,8 @@
 export const ARROW_STYLES = {
-  bottom: { rotate: '45deg', side: 'top' },
-  left: { rotate: '135deg', side: 'right' },
-  right: { rotate: '315deg', side: 'left' },
-  top: { rotate: '225deg', side: 'bottom' },
+  bottom: { position: 'top', rotate: '45deg' },
+  left: { position: 'right', rotate: '135deg' },
+  right: { position: 'left', rotate: '315deg' },
+  top: { position: 'bottom', rotate: '225deg' },
 } as const;
 
 export const PLACEMENTS = [

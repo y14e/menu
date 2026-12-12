@@ -1,6 +1,6 @@
 {
   "name": "@y14e/menu",
-  "version": "4.0.3",
+  "version": "4.0.4",
   "description": "WAI-ARIA compliant menu (menu button) pattern implementation in TypeScript",
   "keywords": [
     "a11y",
@@ -47,7 +47,7 @@
     "@y14e/attribute-utils": "^2.0.22",
     "@y14e/basen": "^1.0.15",
     "@y14e/button": "^1.0.10",
-    "@y14e/portal": "^1.4.10",
+    "@y14e/portal": "^1.4.11",
     "@y14e/roving-tabindex": "^3.5.12"
   },
   "devDependencies": {

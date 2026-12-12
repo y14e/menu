@@ -18,6 +18,7 @@ export class Menu {
   #element!: HTMLElement;
   #settings!: MenuOptions;
   #isSubmenu!: boolean;
+  #insideElements: HTMLElement[] = [];
   #triggerElement!: HTMLElement | null;
   #listElement!: HTMLElement | null;
   #itemElements!: HTMLElement[];
@@ -25,7 +26,6 @@ export class Menu {
   #radioItemElements: HTMLElement[] = [];
   #radioItemElementsByGroup = new WeakMap<HTMLElement, HTMLElement[]>();
   #arrowElement: HTMLElement | null = null;
-  #insideElements: HTMLElement[] = [];
   #controller: AbortController | null = null;
   #cleanupPopover: (() => void) | null = null;
   #cleanupPortal: (() => void) | null = null;
@@ -33,6 +33,7 @@ export class Menu {
   #animation: Animation | null = null;
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
+  #isInsidePointerDown = false;
   #isTriggerPointerDown = false;
   #isDestroyed = false;
 
@@ -57,6 +58,10 @@ export class Menu {
     }
 
     const { trigger, item, list, group } = this.#settings.selector;
+    this.#insideElements = [
+      this.#element,
+      ...this.#element.querySelectorAll<HTMLElement>(`${list}`),
+    ];
     this.#triggerElement = this.#element.querySelector<HTMLElement>(
       !this.#isSubmenu ? trigger : item,
     );
@@ -111,10 +116,6 @@ export class Menu {
       Object.assign(middleware, [...middleware, arrow({ element: this.#arrowElement })]);
     }
 
-    this.#insideElements = [
-      this.#element,
-      ...this.#element.querySelectorAll<HTMLElement>(`${list}`),
-    ];
     this.#initialize();
   }
 
@@ -180,10 +181,12 @@ export class Menu {
     const { signal } = this.#controller;
 
     if (!this.#isSubmenu) {
-      document.addEventListener('pointerdown', this.#onOutsidePointerDown, { signal });
+      document.addEventListener('pointerdown', this.#onDocumentPointerDown, { signal });
+      document.addEventListener('pointerup', this.#onDocumentPointerUp, { signal });
 
       for (const inside of this.#insideElements) {
         inside.addEventListener('focusout', this.#onInsideFocusOut, { signal });
+        inside.addEventListener('pointerdown', this.#onInsidePointerDown, { signal });
       }
     }
 
@@ -206,13 +209,11 @@ export class Menu {
       const id = generateBase62Random(4);
       this.#listElement.id ||= `menu-list-${id}`;
       addAttributeToken(this.#triggerElement, 'aria-controls', this.#listElement.id);
-      this.#triggerElement.setAttribute('aria-expanded', 'false');
-      this.#triggerElement.setAttribute('aria-haspopup', 'true');
+      Object.assign(this.#triggerElement, { ariaExpanded: 'false', ariaHasPopup: 'true' });
       this.#triggerElement.id ||= `menu-trigger-${id}`;
 
       if (!this.#isFocusable(this.#triggerElement)) {
-        this.#triggerElement.setAttribute('aria-disabled', 'true');
-        this.#triggerElement.setAttribute('tabindex', '-1');
+        Object.assign(this.#triggerElement, { ariaDisabled: 'true', tabIndex: '-1' });
         this.#triggerElement.style.setProperty('pointer-events', 'none');
       }
 
@@ -276,7 +277,7 @@ export class Menu {
     this.#isSubmenu || this.#element.setAttribute('data-menu-initialized', '');
   }
 
-  #onOutsidePointerDown = (event: PointerEvent): void => {
+  #onDocumentPointerDown = (event: PointerEvent): void => {
     const path = event.composedPath();
     this.#isTriggerPointerDown = !!(this.#triggerElement && path.includes(this.#triggerElement));
 
@@ -287,8 +288,12 @@ export class Menu {
     this.#toggle(false);
   };
 
+  #onDocumentPointerUp = (): void => {
+    this.#isInsidePointerDown = false;
+  };
+
   #onInsideFocusOut = (event: FocusEvent): void => {
-    if (this.#isTriggerPointerDown) {
+    if (this.#isInsidePointerDown || this.#isTriggerPointerDown) {
       return;
     }
 
@@ -305,7 +310,16 @@ export class Menu {
     this.#toggle(false);
   };
 
-  #onTriggerClick = (event: MouseEvent) => {
+  #onInsidePointerDown = (event: PointerEvent): void => {
+    this.#isInsidePointerDown = true;
+    const target = event.target;
+
+    if (target instanceof HTMLElement && !target.closest(this.#settings.selector.item)) {
+      event.preventDefault();
+    }
+  };
+
+  #onTriggerClick = (event: MouseEvent): void => {
     this.#isTriggerPointerDown = false;
     event.preventDefault();
     this.#toggle(
@@ -315,7 +329,7 @@ export class Menu {
     );
   };
 
-  #onTriggerKeyDown = (event: KeyboardEvent) => {
+  #onTriggerKeyDown = (event: KeyboardEvent): void => {
     const { key } = event;
 
     if (
@@ -396,7 +410,7 @@ export class Menu {
     this.#clearSubmenuTimer();
     const item = event.currentTarget;
 
-    if (!(item instanceof HTMLElement)) {
+    if (!(item instanceof HTMLElement) || !this.#isFocusable(item)) {
       return;
     }
 
@@ -457,8 +471,7 @@ export class Menu {
       }
 
       requestAnimationFrame(() => this.#listElement?.setAttribute('data-menu-open', ''));
-      style.setProperty('display', 'block');
-      style.setProperty('opacity', '0');
+      Object.assign(style, { display: 'block', opacity: '0' });
       this.#triggerElement && this.#updatePopover();
       this.#itemElements.filter(this.#isFocusable).at(0)?.focus();
     } else {
@@ -592,15 +605,15 @@ export class Menu {
           }
 
           const { x: ax, y: ay } = middlewareData.arrow ?? {};
-          const { offsetWidth: size } = this.#arrowElement;
-          const { rotate, side } = ARROW_STYLES[placement.split('-')[0] as Side];
+          const { offsetWidth: aw, offsetHeight: ah } = this.#arrowElement;
+          const { rotate, position } = ARROW_STYLES[placement.split('-')[0] as Side];
           Object.assign(this.#arrowElement.style, {
             bottom: '',
             left: ax != null ? `${ax}px` : '',
             right: '',
-            top: ay != null ? `${ay - size / 2}px` : '',
+            top: ay != null ? `${ay - ah / 2}px` : '',
             transform: `rotate(${rotate})`,
-            [side]: `${-size / 2}px`,
+            [position]: `${-aw / 2}px`,
           });
         },
       );
