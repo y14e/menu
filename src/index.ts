@@ -11,8 +11,10 @@ import { defaults } from './defaults';
 import { resolveOptions } from './options';
 import type { MenuOptions } from './types';
 
-export interface FocusOptions {
-  focusVisible?: boolean;
+declare global {
+  interface FocusOptions {
+    focusVisible?: boolean;
+  }
 }
 
 export class Menu {
