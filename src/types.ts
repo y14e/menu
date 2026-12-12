@@ -1,5 +1,4 @@
-import type { Middleware } from '@floating-ui/dom';
-import type { PLACEMENTS } from './constants';
+import type { Middleware, Placement } from '@floating-ui/dom';
 
 export interface MenuOptions {
   animation: {
@@ -26,5 +25,3 @@ interface MenuPopoverOptions {
   middleware: Middleware[];
   placement: Placement;
 }
-
-export type Placement = (typeof PLACEMENTS)[number];

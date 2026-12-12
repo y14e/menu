@@ -1,9 +1,11 @@
-import * as fui from '@floating-ui/dom';
+import type { Side } from '@floating-ui/dom';
+import { arrow, autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { addAttributeToken, restoreAttributes, saveAttributes } from '@y14e/attribute-utils';
 import { generateBase62Random } from '@y14e/basen';
 import { createPortal } from '@y14e/portal';
 import { createRovingTabIndex } from '@y14e/roving-tabindex';
 import { getActiveElement } from 'power-focusable';
+import { ARROW_STYLES, TRANSFORM_ORIGINS } from './constants';
 import { defaults } from './defaults';
 import { resolveOptions } from './options';
 import type { MenuOptions } from './types';
@@ -22,7 +24,7 @@ export class Menu {
   #checkboxItemElements: HTMLElement[] = [];
   #radioItemElements: HTMLElement[] = [];
   #radioItemElementsByGroup = new WeakMap<HTMLElement, HTMLElement[]>();
-  #arrowElement!: HTMLElement | null;
+  #arrowElement: HTMLElement | null = null;
   #insideElements: HTMLElement[] = [];
   #controller: AbortController | null = null;
   #cleanupPopover: (() => void) | null = null;
@@ -106,9 +108,7 @@ export class Menu {
       const middleware = settings.middleware;
       const index = middleware.findIndex((v) => v.name === 'arrow');
       index >= 0 && middleware.splice(index, 1);
-      Object.assign(middleware, [...middleware, fui.arrow({ element: this.#arrowElement })]);
-    } else {
-      this.#arrowElement = null;
+      Object.assign(middleware, [...middleware, arrow({ element: this.#arrowElement })]);
     }
 
     this.#insideElements = [
@@ -210,7 +210,7 @@ export class Menu {
       this.#triggerElement.setAttribute('aria-haspopup', 'true');
       this.#triggerElement.id ||= `menu-trigger-${id}`;
 
-      if (!isFocusable(this.#triggerElement)) {
+      if (!this.#isFocusable(this.#triggerElement)) {
         this.#triggerElement.setAttribute('aria-disabled', 'true');
         this.#triggerElement.setAttribute('tabindex', '-1');
         this.#triggerElement.style.setProperty('pointer-events', 'none');
@@ -333,7 +333,7 @@ export class Menu {
       this.open();
     }
 
-    const focusables = this.#itemElements.filter(isFocusable);
+    const focusables = this.#itemElements.filter(this.#isFocusable);
     let index = 0;
 
     switch (key) {
@@ -460,7 +460,7 @@ export class Menu {
       style.setProperty('display', 'block');
       style.setProperty('opacity', '0');
       this.#triggerElement && this.#updatePopover();
-      this.#itemElements.filter(isFocusable).at(0)?.focus();
+      this.#itemElements.filter(this.#isFocusable).at(0)?.focus();
     } else {
       this.#clearSubmenuTimer();
       this.#submenus.map((v) => v.#toggle(false));
@@ -534,7 +534,7 @@ export class Menu {
             return;
           }
 
-          for (const name of ['left', 'top', 'rotate'] as const) {
+          for (const name of ['bottom', 'left', 'right', 'rotate', 'top'] as const) {
             this.#arrowElement.style.removeProperty(name);
           }
         }
@@ -556,114 +556,60 @@ export class Menu {
     return this.#insideElements.some((v) => v.contains(element));
   }
 
+  #isFocusable(element: HTMLElement): boolean {
+    return !element.hasAttribute('data-menu-disabled') && !element.hasAttribute('disabled');
+  }
+
   #updatePopover(): void {
     if (!this.#triggerElement) {
       return;
     }
 
-    const compute = (): void => {
+    const update = (): void => {
       if (!this.#triggerElement || !this.#listElement) {
         return;
       }
 
-      const options = this.#settings.popover[this.#isSubmenu ? 'submenu' : 'menu'];
-      fui
-        .computePosition(this.#triggerElement, this.#listElement, {
-          ...options,
-          placement: options.placement,
-        })
-        .then(({ x: lx, y: ly, placement, middlewareData }) => {
+      const settings = this.#settings.popover;
+      const { middleware, placement } = settings[!this.#isSubmenu ? 'menu' : 'submenu'];
+      computePosition(this.#triggerElement, this.#listElement, { middleware, placement }).then(
+        ({ x: lx, y: ly, placement, middlewareData }) => {
           if (!this.#listElement) {
             return;
           }
 
-          const { style: ls } = this.#listElement;
-          ls.setProperty('left', `${lx}px`);
-          ls.setProperty('top', `${ly}px`);
+          Object.assign(this.#listElement.style, {
+            left: `${lx}px`,
+            top: `${ly}px`,
+            transformOrigin: this.#settings.popover.transformOrigin
+              ? TRANSFORM_ORIGINS[placement]
+              : '',
+          });
           this.#listElement.setAttribute('data-menu-placement', placement);
-          this.#settings.popover.transformOrigin &&
-            ls.setProperty(
-              'transform-origin',
-              {
-                bottom: '50% 0',
-                'bottom-end': '100% 0',
-                'bottom-start': '0 0',
-                left: '100% 50%',
-                'left-end': '100% 100%',
-                'left-start': '100% 0',
-                right: '0 50%',
-                'right-end': '0 100%',
-                'right-start': '0 0',
-                top: '50% 100%',
-                'top-end': '100% 100%',
-                'top-start': '0 100%',
-              }[placement],
-            );
 
-          // Skip if not in arrow mode
           if (!this.#arrowElement) {
             return;
           }
 
-          const { arrow } = middlewareData;
-
-          if (!arrow) {
-            return;
-          }
-
-          const { x: ax, y: ay } = arrow;
-          const { style: as } = this.#arrowElement;
-          ax && as.setProperty('left', `${ax}px`);
-          ay && as.setProperty('top', `${ay - this.#arrowElement.offsetHeight / 2}px`);
-          const side = placement.split('-')[0];
-
-          if (!side) {
-            return;
-          }
-
-          const styles = {
-            bottom: { position: 'top', rotate: '45deg' },
-            left: { position: 'right', rotate: '135deg' },
-            right: { position: 'left', rotate: '315deg' },
-            top: { position: 'bottom', rotate: '225deg' },
-          }[side];
-
-          if (!styles) {
-            return;
-          }
-
-          const { position } = styles;
-
-          switch (position) {
-            case 'bottom':
-              as.removeProperty('top');
-              break;
-            case 'left':
-              as.removeProperty('right');
-              break;
-            case 'right':
-              as.removeProperty('left');
-              break;
-            case 'top':
-              as.removeProperty('bottom');
-              break;
-          }
-
-          as.setProperty(position, `${this.#arrowElement.offsetWidth / -2}px`);
-          as.setProperty('rotate', styles.rotate);
-        });
+          const { x: ax, y: ay } = middlewareData.arrow ?? {};
+          const { offsetWidth: size } = this.#arrowElement;
+          const { rotate, side } = ARROW_STYLES[placement.split('-')[0] as Side];
+          Object.assign(this.#arrowElement.style, {
+            bottom: '',
+            left: ax != null ? `${ax}px` : '',
+            right: '',
+            top: ay != null ? `${ay - size / 2}px` : '',
+            transform: `rotate(${rotate})`,
+            [side]: `${-size / 2}px`,
+          });
+        },
+      );
     };
 
     if (!this.#cleanupPopover) {
-      this.#cleanupPopover = fui.autoUpdate(this.#triggerElement, this.#listElement, compute);
+      this.#cleanupPopover = autoUpdate(this.#triggerElement, this.#listElement, update);
     }
   }
 }
 
-function isFocusable(element: HTMLElement): boolean {
-  return !element.hasAttribute('data-menu-disabled') && !element.hasAttribute('disabled');
-}
-
-export const flip = fui.flip;
-export const offset = fui.offset;
-export const shift = fui.shift;
+export { flip, offset, shift };

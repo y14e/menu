@@ -1,6 +1,12 @@
-import type { Middleware } from '@floating-ui/dom';
 import { PLACEMENTS } from './constants';
-import type { MenuOptions as Options, Placement } from './types';
+import type { MenuOptions as Options } from './types';
+
+interface ObjectCtor extends ObjectConstructor {
+  entries<K extends string, V>(o: Partial<Record<K, V>>): [K, V][];
+}
+
+// biome-ignore lint: enhanced type definitions for Object constructor
+declare const Object: ObjectCtor;
 
 export function resolveOptions(defaults: Options, source: Partial<Options>): Options {
   const merged = {
@@ -37,47 +43,47 @@ export function resolveOptions(defaults: Options, source: Partial<Options>): Opt
   }
 
   const mergedPopover = merged.popover;
+  const mergedPopoverMenu = mergedPopover.menu;
   const defaultPopover = defaults.popover;
-  const mergedMenuPopover = mergedPopover.menu;
-  const defaultMenuPopover = defaultPopover.menu;
+  const defaultPopoverMenu = defaultPopover.menu;
 
-  if (typeof mergedMenuPopover.arrow !== 'boolean') {
-    const arrow = defaultMenuPopover.arrow;
-    console.warn(`Invalid menu popover arrow option. Fallback: ${arrow}.`);
-    mergedMenuPopover.arrow = arrow;
+  if (typeof mergedPopoverMenu.arrow !== 'boolean') {
+    const arrow = defaultPopoverMenu.arrow;
+    console.warn(`Invalid popover menu arrow option. Fallback: ${arrow}.`);
+    mergedPopoverMenu.arrow = arrow;
   }
 
-  if (!Array.isArray(mergedMenuPopover.middleware)) {
-    const middlewares = defaultMenuPopover.middleware as Middleware[];
-    console.warn(`Invalid menu popover middleware option. Fallback: ${middlewares}.`);
-    mergedMenuPopover.middleware = middlewares;
+  if (!Array.isArray(mergedPopoverMenu.middleware)) {
+    const middleware = defaultPopoverMenu.middleware;
+    console.warn(`Invalid popover menu middleware option. Fallback: ${middleware}.`);
+    mergedPopoverMenu.middleware = middleware;
   }
 
-  if (!PLACEMENTS.includes(mergedMenuPopover.placement)) {
-    const placement = defaultMenuPopover.placement as Placement;
-    console.warn(`Invalid menu popover placement option. Fallback: ${placement}.`);
-    mergedMenuPopover.placement = placement;
+  if (!PLACEMENTS.includes(mergedPopoverMenu.placement)) {
+    const placement = defaultPopoverMenu.placement;
+    console.warn(`Invalid popover menu placement option. Fallback: ${placement}.`);
+    mergedPopoverMenu.placement = placement;
   }
 
-  const mergedSubmenuPopover = mergedPopover.submenu;
-  const defaultSubmenuPopover = defaultPopover.submenu;
+  const mergedPopoverSubmenu = mergedPopover.submenu;
+  const defaultPopoverSubmenu = defaultPopover.submenu;
 
-  if (typeof mergedSubmenuPopover.arrow !== 'boolean') {
-    const arrow = defaultSubmenuPopover.arrow;
-    console.warn(`Invalid submenu popover arrow option. Fallback: ${arrow}.`);
-    mergedSubmenuPopover.arrow = arrow;
+  if (typeof mergedPopoverSubmenu.arrow !== 'boolean') {
+    const arrow = defaultPopoverSubmenu.arrow;
+    console.warn(`Invalid popover submenu arrow option. Fallback: ${arrow}.`);
+    mergedPopoverSubmenu.arrow = arrow;
   }
 
-  if (!Array.isArray(mergedSubmenuPopover.middleware)) {
-    const middlewares = defaultSubmenuPopover.middleware as Middleware[];
-    console.warn(`Invalid submenu popover middleware option. Fallback: ${middlewares}.`);
-    mergedSubmenuPopover.middleware = middlewares;
+  if (!Array.isArray(mergedPopoverSubmenu.middleware)) {
+    const middleware = defaultPopoverSubmenu.middleware;
+    console.warn(`Invalid popover submenu middleware option. Fallback: ${middleware}.`);
+    mergedPopoverSubmenu.middleware = middleware;
   }
 
-  if (!PLACEMENTS.includes(mergedSubmenuPopover.placement)) {
-    const placement = defaultSubmenuPopover.placement as Placement;
-    console.warn(`Invalid submenu popover placement option. Fallback: ${placement}.`);
-    mergedSubmenuPopover.placement = placement;
+  if (!PLACEMENTS.includes(mergedPopoverSubmenu.placement)) {
+    const placement = defaultPopoverSubmenu.placement;
+    console.warn(`Invalid popover submenu placement option. Fallback: ${placement}.`);
+    mergedPopoverSubmenu.placement = placement;
   }
 
   if (typeof mergedPopover.transformOrigin !== 'boolean') {
@@ -88,16 +94,12 @@ export function resolveOptions(defaults: Options, source: Partial<Options>): Opt
 
   const { selector } = merged;
 
-  for (const [key, value] of Object.entries(selector) as [keyof typeof selector, string][]) {
-    const { selector } = merged;
-
+  for (const [name, value] of Object.entries(defaults.selector)) {
     try {
-      document.querySelector(selector[key]);
+      document.querySelector(selector[name]);
     } catch {
-      console.warn(
-        `Invalid ${key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`)} selector. Fallback: '${value}'.`,
-      );
-      selector[key] = value;
+      console.warn(`Invalid ${name} selector. Fallback: '${value}'.`);
+      selector[name] = value;
     }
   }
 
