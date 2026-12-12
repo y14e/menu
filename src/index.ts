@@ -375,7 +375,13 @@ export class Menu {
 
     if (shiftKey && key === 'Tab') {
       this.#toggle(false);
-      requestAnimationFrame(() => this.#triggerElement?.focus());
+
+      if (!this.#isSubmenu) {
+        this.#triggerElement?.focus();
+      } else {
+        requestAnimationFrame(() => this.#triggerElement?.focus());
+      }
+
       return;
     }
 
