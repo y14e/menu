@@ -1,5 +1,4 @@
 import type { Side } from '@floating-ui/dom';
-import * as f from '@floating-ui/dom';
 import { addAttributeToken, restoreAttributes, saveAttributes } from '@y14e/attribute-utils';
 import { generateBase62Random } from '@y14e/basen';
 import { Button } from '@y14e/button';
@@ -8,6 +7,7 @@ import { createRovingTabIndex } from '@y14e/roving-tabindex';
 import { getActiveElement } from 'power-focusable';
 import { ARROW_STYLES, TRANSFORM_ORIGINS } from './constants';
 import { defaults } from './defaults';
+import * as f from './floating-ui';
 import { resolveOptions } from './options';
 import type { MenuOptions } from './types';
 
