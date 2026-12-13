@@ -1,5 +1,5 @@
 import type { Side } from '@floating-ui/dom';
-import { arrow, autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
+import * as f from '@floating-ui/dom';
 import { addAttributeToken, restoreAttributes, saveAttributes } from '@y14e/attribute-utils';
 import { generateBase62Random } from '@y14e/basen';
 import { Button } from '@y14e/button';
@@ -113,16 +113,13 @@ export class Menu {
       this.#radioItemElementsByGroup.set(g, items);
     }
 
-    const settings = this.#settings.popover[!this.#isSubmenu ? 'menu' : 'submenu'];
-
-    if (settings.arrow) {
+    if (
+      this.#triggerElement &&
+      this.#settings.popover[!this.#isSubmenu ? 'menu' : 'submenu'].arrow
+    ) {
       this.#arrowElement = document.createElement('div');
       this.#arrowElement.setAttribute('data-menu-arrow', '');
       this.#listElement.appendChild(this.#arrowElement);
-      const middleware = settings.middleware;
-      const index = middleware.findIndex((v) => v.name === 'arrow');
-      index >= 0 && middleware.splice(index, 1);
-      Object.assign(middleware, [...middleware, arrow({ element: this.#arrowElement })]);
     }
 
     this.#initialize();
@@ -569,7 +566,10 @@ export class Menu {
 
       const settings = this.#settings.popover;
       const { middleware, placement } = settings[!this.#isSubmenu ? 'menu' : 'submenu'];
-      computePosition(this.#triggerElement, this.#listElement, { middleware, placement }).then(
+      const m = middleware.slice();
+      this.#arrowElement && m.push(f.arrow({ element: this.#arrowElement }));
+
+      f.computePosition(this.#triggerElement, this.#listElement, { middleware: m, placement }).then(
         ({ x: lx, y: ly, placement, middlewareData }) => {
           if (!this.#listElement) {
             return;
@@ -587,13 +587,13 @@ export class Menu {
           }
 
           const { x: ax, y: ay } = middlewareData.arrow ?? {};
-          const { offsetWidth: aw, offsetHeight: ah } = this.#arrowElement;
+          const { offsetWidth: aw } = this.#arrowElement;
           const { rotate, position } = ARROW_STYLES[placement.split('-')[0] as Side];
           Object.assign(this.#arrowElement.style, {
             bottom: '',
             left: ax != null ? `${ax}px` : '',
             right: '',
-            top: ay != null ? `${ay - ah / 2}px` : '',
+            top: ay != null ? `${ay}px` : '',
             transform: `rotate(${rotate})`,
             [position]: `${-aw / 2}px`,
           });
@@ -602,9 +602,9 @@ export class Menu {
     };
 
     if (!this.#cleanupPopover) {
-      this.#cleanupPopover = autoUpdate(this.#triggerElement, this.#listElement, update);
+      this.#cleanupPopover = f.autoUpdate(this.#triggerElement, this.#listElement, update);
     }
   }
 }
 
-export { flip, offset, shift };
+export const { flip, offset, shift } = f;
