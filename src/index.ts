@@ -299,12 +299,7 @@ export class Menu {
     Menu.#shouldFocusVisible = false;
     const path = event.composedPath();
     this.#isTriggerPointerDown = !!(this.#triggerElement && path.includes(this.#triggerElement));
-
-    if (this.#insideElements.some((v) => v && path.includes(v))) {
-      return;
-    }
-
-    this.#toggle(false);
+    this.#insideElements.some((v) => v && path.includes(v)) || this.#toggle(false);
   };
 
   #onDocumentPointerUp = (): void => {
@@ -318,24 +313,24 @@ export class Menu {
 
     const target = event.relatedTarget;
 
-    if (
-      target instanceof HTMLElement &&
-      this.#insideElements.some((v) => v.contains(target)) &&
-      !target.hasAttribute('data-portal-sentinel')
-    ) {
+    if (!(target instanceof HTMLElement)) {
       return;
     }
 
-    this.#toggle(false);
+    (this.#insideElements.some((v) => v.contains(target)) &&
+      !target.hasAttribute('data-portal-sentinel')) ||
+      this.#toggle(false);
   };
 
   #onInsidePointerDown = (event: PointerEvent): void => {
     this.#isInsidePointerDown = true;
     const target = event.target;
 
-    if (target instanceof HTMLElement && !target.closest(this.#settings.selector.item)) {
-      event.preventDefault();
+    if (!(target instanceof HTMLElement)) {
+      return;
     }
+
+    target.closest(this.#settings.selector.item) || event.preventDefault();
   };
 
   #onTriggerClick = (event: MouseEvent): void => {
@@ -392,14 +387,16 @@ export class Menu {
     this.#clearSubmenuTimer();
     const item = event.currentTarget;
 
-    if (!(item instanceof HTMLElement) || !this.#isFocusable(item)) {
+    if (!(item instanceof HTMLElement)) {
       return;
     }
 
-    this.#submenuTimer = setTimeout(() => {
-      this.#submenus.map((v) => v.#toggle(v.#triggerElement === item));
-      item.focus({ focusVisible: false });
-    }, this.#settings.delay);
+    if (this.#isFocusable(item)) {
+      this.#submenuTimer = setTimeout(() => {
+        this.#submenus.map((v) => v.#toggle(v.#triggerElement === item));
+        item.focus({ focusVisible: false });
+      }, this.#settings.delay);
+    }
   };
 
   #onItemPointerLeave = (): void => {
