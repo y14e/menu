@@ -575,14 +575,12 @@ export class Menu {
             return;
           }
 
-          Object.assign(this.#listElement.style, {
-            left: `${lx}px`,
-            top: `${ly}px`,
-            transformOrigin: this.#settings.popover.transformOrigin
-              ? TRANSFORM_ORIGINS[placement]
-              : '',
-          });
           this.#listElement.setAttribute('data-menu-placement', placement);
+          Object.assign(
+            this.#listElement.style,
+            { left: `${lx}px`, top: `${ly}px` },
+            settings.transformOrigin ? { transformOrigin: TRANSFORM_ORIGINS[placement] } : {},
+          );
 
           if (!this.#arrowElement) {
             return;
