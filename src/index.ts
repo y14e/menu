@@ -423,6 +423,8 @@ export class Menu {
       }
 
       this.#triggerElement.setAttribute('aria-expanded', `${shouldOpen}`);
+    } else if (!this.#itemElements.some((v) => v.ariaHasPopup === 'true')) {
+      return;
     }
 
     if (shouldOpen) {
@@ -467,6 +469,9 @@ export class Menu {
     if (!this.#triggerElement) {
       return;
     }
+
+    // Fire onChange event if needed
+    // console.log(`Menu.onChange({ state: '${shouldOpen ? 'open' : 'close'}' })`);
 
     if (!this.#listElement) {
       return;
