@@ -21,11 +21,13 @@ export class Menu {
   static defaults: Partial<MenuOptions> = {};
   static #menus: Menu[] = [];
   static #_isSubmenu = false;
+  static #_parentMenu: Menu | null = null;
   static #shouldFocusVisible = false;
 
   #element!: HTMLElement;
   #settings!: MenuOptions;
   #isSubmenu!: boolean;
+  #parentMenu: Menu | null = null;
   #insideElements: HTMLElement[] = [];
   #triggerElement!: HTMLElement | null;
   #listElement!: HTMLElement | null;
@@ -49,6 +51,8 @@ export class Menu {
   constructor(element: HTMLElement, options: Partial<MenuOptions> = {}) {
     this.#isSubmenu = Menu.#_isSubmenu;
     Menu.#_isSubmenu = false;
+    this.#parentMenu = Menu.#_parentMenu;
+    Menu.#_parentMenu = null;
 
     if (!(element instanceof HTMLElement)) {
       throw new TypeError('Invalid element');
@@ -125,13 +129,15 @@ export class Menu {
     this.#initialize();
   }
 
-  static #create(element: HTMLElement, options: MenuOptions): Menu {
+  static #create(element: HTMLElement, options: MenuOptions, parent: Menu): Menu {
     Menu.#_isSubmenu = true;
+    Menu.#_parentMenu = parent;
 
     try {
       return new Menu(element, options);
     } finally {
       Menu.#_isSubmenu = false;
+      Menu.#_parentMenu = null;
     }
   }
 
@@ -246,7 +252,7 @@ export class Menu {
       const isDisabled = item.hasAttribute('disabled') || item.tabIndex < 0;
 
       if (parent?.querySelector(this.#settings.selector.list)) {
-        const submenu = Menu.#create(parent, this.#settings);
+        const submenu = Menu.#create(parent, this.#settings, this);
         submenu && this.#submenus.push(submenu);
       } else if (isDisabled) {
         item.setAttribute('aria-disabled', 'true');
@@ -421,9 +427,8 @@ export class Menu {
       if (this.#triggerElement.ariaExpanded === `${shouldOpen}`) {
         return;
       }
-
       this.#triggerElement.setAttribute('aria-expanded', `${shouldOpen}`);
-    } else if (!this.#itemElements.some((v) => v.ariaHasPopup === 'true')) {
+    } else if (!this.#submenus.length) {
       return;
     }
 
@@ -471,7 +476,9 @@ export class Menu {
     }
 
     // Fire onChange event if needed
-    // console.log(`Menu.onChange({ state: '${shouldOpen ? 'open' : 'close'}' })`);
+    if (this.#parentMenu ? !this.#parentMenu.#triggerElement : true) {
+      // console.log(`Menu.onChange({ state: '${shouldOpen ? 'open' : 'close'}' })`);
+    }
 
     if (!this.#listElement) {
       return;
