@@ -444,10 +444,15 @@ export class Menu {
       requestAnimationFrame(() => this.#listElement?.setAttribute('data-menu-open', ''));
       Object.assign(style, { display: 'block', opacity: '0' });
       this.#triggerElement && this.#updatePopover();
-      this.#itemElements
-        .filter(this.#isFocusable)
-        .at(initialFocusIndex)
-        ?.focus({ focusVisible: Menu.#shouldFocusVisible });
+
+      const focus = (): void => {
+        this.#itemElements
+          .filter(this.#isFocusable)
+          .at(initialFocusIndex)
+          ?.focus({ focusVisible: Menu.#shouldFocusVisible });
+      };
+
+      !this.#parentMenu ? focus() : requestAnimationFrame(focus);
     } else {
       this.#clearSubmenuTimer();
       this.#submenus.map((v) => v.#toggle(false));
