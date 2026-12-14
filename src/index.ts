@@ -458,7 +458,9 @@ export class Menu {
 
       this.#triggerElement &&
         this.#containsInside(active) &&
-        this.#triggerElement.focus({ focusVisible: Menu.#shouldFocusVisible });
+        requestAnimationFrame(() =>
+          this.#triggerElement?.focus({ focusVisible: Menu.#shouldFocusVisible }),
+        );
     }
 
     // Skip if not in popover mode
