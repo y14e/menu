@@ -20,13 +20,11 @@ declare global {
 export class Menu {
   static defaults: Partial<MenuOptions> = {};
   static #menus: Menu[] = [];
-  static #_isSubmenu = false;
   static #_parentMenu: Menu | null = null;
   static #shouldFocusVisible = false;
 
   #element!: HTMLElement;
   #settings!: MenuOptions;
-  #isSubmenu!: boolean;
   #parentMenu: Menu | null = null;
   #insideElements: HTMLElement[] = [];
   #triggerElement!: HTMLElement | null;
@@ -49,8 +47,6 @@ export class Menu {
   #isDestroyed = false;
 
   constructor(element: HTMLElement, options: Partial<MenuOptions> = {}) {
-    this.#isSubmenu = Menu.#_isSubmenu;
-    Menu.#_isSubmenu = false;
     this.#parentMenu = Menu.#_parentMenu;
     Menu.#_parentMenu = null;
 
@@ -76,7 +72,7 @@ export class Menu {
       ...this.#element.querySelectorAll<HTMLElement>(`${list}`),
     ];
     this.#triggerElement = this.#element.querySelector<HTMLElement>(
-      !this.#isSubmenu ? trigger : item,
+      !this.#parentMenu ? trigger : item,
     );
     this.#listElement = this.#element.querySelector<HTMLElement>(list);
 
@@ -119,7 +115,7 @@ export class Menu {
 
     if (
       this.#triggerElement &&
-      this.#settings.popover[!this.#isSubmenu ? 'menu' : 'submenu'].arrow
+      this.#settings.popover[!this.#parentMenu ? 'menu' : 'submenu'].arrow
     ) {
       this.#arrowElement = document.createElement('div');
       this.#arrowElement.setAttribute('data-menu-arrow', '');
@@ -130,13 +126,11 @@ export class Menu {
   }
 
   static #create(element: HTMLElement, options: MenuOptions, parent: Menu): Menu {
-    Menu.#_isSubmenu = true;
     Menu.#_parentMenu = parent;
 
     try {
       return new Menu(element, options);
     } finally {
-      Menu.#_isSubmenu = false;
       Menu.#_parentMenu = null;
     }
   }
@@ -193,7 +187,7 @@ export class Menu {
     this.#controller = new AbortController();
     const { signal } = this.#controller;
 
-    if (!this.#isSubmenu) {
+    if (!this.#parentMenu) {
       document.addEventListener('keydown', this.#onDocumentKeyDown, { signal });
       document.addEventListener('pointerdown', this.#onDocumentPointerDown, { signal });
       document.addEventListener('pointerup', this.#onDocumentPointerUp, { signal });
@@ -233,7 +227,7 @@ export class Menu {
 
       this.#triggerElement.addEventListener('click', this.#onTriggerClick, { signal });
       this.#triggerElement.addEventListener('keydown', this.#onTriggerKeyDown, { signal });
-      this.#isSubmenu || this.#buttons.push(new Button(this.#triggerElement));
+      this.#parentMenu || this.#buttons.push(new Button(this.#triggerElement));
       addAttributeToken(this.#listElement, 'aria-labelledby', this.#triggerElement.id);
     }
 
@@ -291,7 +285,7 @@ export class Menu {
       wrap: true,
     });
     Menu.#menus.push(this);
-    this.#isSubmenu || this.#element.setAttribute('data-menu-initialized', '');
+    this.#parentMenu || this.#element.setAttribute('data-menu-initialized', '');
   }
 
   #onDocumentKeyDown = (): void => {
@@ -340,7 +334,7 @@ export class Menu {
     this.#isTriggerPointerDown = false;
     event.preventDefault();
     this.#toggle(
-      !this.#isSubmenu
+      !this.#parentMenu
         ? this.#triggerElement?.ariaExpanded !== 'true'
         : event.currentTarget === this.#triggerElement,
     );
@@ -349,7 +343,7 @@ export class Menu {
   #onTriggerKeyDown = (event: KeyboardEvent): void => {
     const { key } = event;
 
-    if (![...(!this.#isSubmenu ? ['ArrowUp', 'ArrowDown'] : ['ArrowRight'])].includes(key)) {
+    if (![...(!this.#parentMenu ? ['ArrowUp', 'ArrowDown'] : ['ArrowRight'])].includes(key)) {
       return;
     }
 
@@ -371,7 +365,7 @@ export class Menu {
       return;
     }
 
-    if (!['Escape', ...(!this.#isSubmenu ? [] : ['ArrowLeft'])].includes(key)) {
+    if (!['Escape', ...(!this.#parentMenu ? [] : ['ArrowLeft'])].includes(key)) {
       return;
     }
 
@@ -441,7 +435,7 @@ export class Menu {
 
       const { style } = this.#listElement;
 
-      if (!this.#isSubmenu && this.#triggerElement) {
+      if (!this.#parentMenu && this.#triggerElement) {
         style.setProperty('position', 'fixed');
         this.#cleanupPortal = createPortal(this.#listElement);
         requestAnimationFrame(() => style.removeProperty('position'));
@@ -475,10 +469,12 @@ export class Menu {
       return;
     }
 
+    /*/
     // Fire onChange event if needed
     if (this.#parentMenu ? !this.#parentMenu.#triggerElement : true) {
-      // console.log(`Menu.onChange({ state: '${shouldOpen ? 'open' : 'close'}' })`);
+      console.log(`Menu.onChange({ state: '${shouldOpen ? 'open' : 'close'}' })`);
     }
+    //*/
 
     if (!this.#listElement) {
       return;
@@ -573,7 +569,7 @@ export class Menu {
       }
 
       const settings = this.#settings.popover;
-      const { middleware, placement } = settings[!this.#isSubmenu ? 'menu' : 'submenu'];
+      const { middleware, placement } = settings[!this.#parentMenu ? 'menu' : 'submenu'];
       const m = middleware.slice();
       this.#arrowElement && m.push(f.arrow({ element: this.#arrowElement }));
 
