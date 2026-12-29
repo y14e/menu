@@ -3,7 +3,6 @@ import { onAnimationsEnd } from '@y14e/animation';
 import { addAttributeToken, restoreAttributes, saveAttributes } from '@y14e/attribute-utils';
 import { generateBase62Random } from '@y14e/basen';
 import { Button } from '@y14e/button';
-import { createPortal } from '@y14e/portal';
 import { createRovingTabIndex } from '@y14e/roving-tabindex';
 import { getActiveElement } from 'power-focusable';
 import { ARROW_STYLES, TRANSFORM_ORIGINS } from './constants';
@@ -27,7 +26,6 @@ export class Menu {
   #element!: HTMLElement;
   #settings!: MenuOptions;
   #parentMenu: Menu | null = null;
-  #insideElements: HTMLElement[] = [];
   #triggerElement!: HTMLElement | null;
   #listElement!: HTMLElement | null;
   #itemElements!: HTMLElement[];
@@ -37,7 +35,6 @@ export class Menu {
   #arrowElement: HTMLElement | null = null;
   #controller: AbortController | null = null;
   #cleanupPopover: (() => void) | null = null;
-  #cleanupPortal: (() => void) | null = null;
   #cleanupRovingTabIndex: (() => void) | null = null;
   #buttons: Button[] = [];
   #submenus: Menu[] = [];
@@ -62,10 +59,6 @@ export class Menu {
     this.#element = element;
     this.#settings = resolveOptions(resolveOptions(defaults, Menu.defaults), options);
     const { selector } = this.#settings;
-    this.#insideElements = [
-      this.#element,
-      ...this.#element.querySelectorAll<HTMLElement>(`${selector.list}`),
-    ];
     this.#triggerElement = this.#element.querySelector<HTMLElement>(
       !this.#parentMenu ? selector.trigger : selector.item,
     );
@@ -157,7 +150,6 @@ export class Menu {
     this.#triggerElement && restoreAttributes(this.#triggerElement);
     this.#listElement && restoreAttributes(this.#listElement);
     restoreAttributes(this.#itemElements);
-    this.#insideElements.length = 0;
     this.#triggerElement = null;
     this.#listElement = null;
     this.#itemElements.length = 0;
@@ -180,11 +172,8 @@ export class Menu {
       document.addEventListener('keydown', this.#onDocumentKeyDown, { signal });
       document.addEventListener('pointerdown', this.#onDocumentPointerDown, { signal });
       document.addEventListener('pointerup', this.#onDocumentPointerUp, { signal });
-
-      for (const inside of this.#insideElements) {
-        inside.addEventListener('focusout', this.#onInsideFocusOut, { signal });
-        inside.addEventListener('pointerdown', this.#onInsidePointerDown, { signal });
-      }
+      this.#element.addEventListener('focusout', this.#onInsideFocusOut, { signal });
+      this.#element.addEventListener('pointerdown', this.#onInsidePointerDown, { signal });
     }
 
     if (!this.#listElement) {
@@ -278,7 +267,7 @@ export class Menu {
     Menu.#shouldFocusVisible = false;
     const path = event.composedPath();
     this.#isTriggerPointerDown = !!(this.#triggerElement && path.includes(this.#triggerElement));
-    this.#insideElements.some((v) => v && path.includes(v)) || this.#toggle(false);
+    path.includes(this.#element) || this.#toggle(false);
   };
 
   #onDocumentPointerUp = (): void => {
@@ -296,9 +285,7 @@ export class Menu {
       return;
     }
 
-    (this.#insideElements.some((v) => v.contains(target)) &&
-      !target.hasAttribute('data-portal-sentinel')) ||
-      this.#toggle(false, 0, false);
+    this.#element.contains(target) || this.#toggle(false, 0, false);
   };
 
   #onInsidePointerDown = (event: PointerEvent): void => {
@@ -341,8 +328,6 @@ export class Menu {
 
     this.#cleanupPopover?.();
     this.#cleanupPopover = null;
-    this.#cleanupPortal?.();
-    this.#cleanupPortal = null;
 
     if (!this.#listElement) {
       return;
@@ -355,7 +340,7 @@ export class Menu {
     this.#listElement.removeAttribute('data-placement');
     const { style } = this.#listElement;
 
-    for (const prop of ['--menu-list-transform-origin', 'position', 'left', 'top'] as const) {
+    for (const prop of ['--menu-list-transform-origin', 'left', 'top'] as const) {
       style.removeProperty(prop);
     }
 
@@ -466,20 +451,14 @@ export class Menu {
 
     if (shouldOpen) {
       Menu.#instances
-        .filter((v) => !v.#containsInside(this.#element))
+        .filter((v) => !v.#element.contains(this.#element))
         .map((v) => v.#toggle(false, 0, false));
-      const { style } = this.#listElement;
 
-      if (this.#triggerElement && !this.#cleanupPortal) {
-        style.setProperty('position', 'fixed');
-        this.#cleanupPortal = createPortal(this.#listElement, document.body, {
-          anchor: this.#getRootMenu().#listElement,
-        });
-        requestAnimationFrame(() => style.setProperty('position', 'absolute'));
+      if (this.#triggerElement) {
+        this.#listElement.showPopover();
+        this.#updatePopover();
       }
 
-      this.#listElement.showPopover();
-      this.#triggerElement && this.#updatePopover();
       this.#itemElements
         .filter(this.#isFocusable)
         .at(initialFocusIndex)
@@ -495,7 +474,7 @@ export class Menu {
 
       restoreFocus &&
         this.#triggerElement &&
-        this.#containsInside(active) &&
+        this.#element.contains(active) &&
         this.#triggerElement.focus({ focusVisible: Menu.#shouldFocusVisible });
     }
 
@@ -519,10 +498,6 @@ export class Menu {
       clearTimeout(this.#submenuTimer);
       this.#submenuTimer = undefined;
     }
-  }
-
-  #containsInside(element: HTMLElement): boolean {
-    return this.#insideElements.some((v) => v.contains(element));
   }
 
   #getRootMenu(): Menu {
