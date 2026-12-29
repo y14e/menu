@@ -2,9 +2,6 @@ import { flip, offset, shift } from '@floating-ui/dom';
 import type { MenuOptions as Options } from './types';
 
 export const defaults = {
-  animation: {
-    duration: 300,
-  },
   delay: 200,
   popover: {
     menu: {
@@ -17,7 +14,6 @@ export const defaults = {
       middleware: [flip(), offset(), shift()],
       placement: 'right-start',
     },
-    transformOrigin: true,
   },
   selector: {
     checkboxItem: '[role="menuitemcheckbox"]',
