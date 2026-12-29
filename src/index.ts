@@ -1,4 +1,5 @@
 import type { Side } from '@floating-ui/dom';
+import { onAnimationsEnd } from '@y14e/animation';
 import { addAttributeToken, restoreAttributes, saveAttributes } from '@y14e/attribute-utils';
 import { generateBase62Random } from '@y14e/basen';
 import { Button } from '@y14e/button';
@@ -19,7 +20,7 @@ declare global {
 
 export class Menu {
   static defaults: Partial<MenuOptions> = {};
-  static #menus: Menu[] = [];
+  static #instances: Menu[] = [];
   static #_parentMenu: Menu | null = null;
   static #shouldFocusVisible = false;
 
@@ -38,7 +39,6 @@ export class Menu {
   #cleanupPopover: (() => void) | null = null;
   #cleanupPortal: (() => void) | null = null;
   #cleanupRovingTabIndex: (() => void) | null = null;
-  #animation: Animation | null = null;
   #buttons: Button[] = [];
   #submenus: Menu[] = [];
   #submenuTimer: ReturnType<typeof setTimeout> | undefined;
@@ -61,11 +61,6 @@ export class Menu {
 
     this.#element = element;
     this.#settings = resolveOptions(resolveOptions(defaults, Menu.defaults), options);
-
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.#settings.animation.duration = 0;
-    }
-
     const { trigger, item, list, group } = this.#settings.selector;
     this.#insideElements = [
       this.#element,
@@ -136,36 +131,28 @@ export class Menu {
   }
 
   close(): void {
+    if (this.#isDestroyed) {
+      return;
+    }
+
     this.#toggle(false);
   }
 
-  async destroy(force = false): Promise<void> {
+  async destroy(): Promise<void> {
     if (this.#isDestroyed) {
       return;
     }
 
     this.#isDestroyed = true;
+    Menu.#instances = Menu.#instances.filter((v) => v !== this);
     this.#controller?.abort();
     this.#controller = null;
     this.#cleanupRovingTabIndex?.();
     this.#cleanupRovingTabIndex = null;
-    this.#cleanupPortal?.();
-    this.#cleanupPortal = null;
-    this.#cleanupPopover?.();
-    this.#cleanupPopover = null;
     this.#clearSubmenuTimer();
-    this.#buttons.map((v) => v.destroy());
-    Menu.#menus = Menu.#menus.filter((v) => v !== this);
-    this.#submenus && (await Promise.all(this.#submenus.map((v) => v.destroy())));
-
-    if (!force) {
-      try {
-        await this.#animation?.finished;
-      } catch {}
-    }
-
-    this.#animation?.cancel();
-    this.#animation = null;
+    this.#buttons.map((v) => v.destroy()).length = 0;
+    this.#submenus.map((v) => v.destroy()).length = 0;
+    this.#onListAnimationFinish();
     this.#triggerElement && restoreAttributes(this.#triggerElement);
     this.#listElement && restoreAttributes(this.#listElement);
     restoreAttributes(this.#itemElements);
@@ -180,6 +167,10 @@ export class Menu {
   }
 
   open(): void {
+    if (this.#isDestroyed) {
+      return;
+    }
+
     this.#toggle(true);
   }
 
@@ -202,7 +193,7 @@ export class Menu {
       return;
     }
 
-    saveAttributes(this.#listElement, ['aria-labelledby', 'id', 'role']);
+    saveAttributes(this.#listElement, ['aria-labelledby', 'id', 'popover', 'role']);
 
     if (this.#triggerElement) {
       saveAttributes(this.#triggerElement, [
@@ -211,7 +202,6 @@ export class Menu {
         'aria-expanded',
         'aria-haspopup',
         'id',
-        'style',
         'tabindex',
       ]);
       const id = generateBase62Random(4);
@@ -219,23 +209,18 @@ export class Menu {
       addAttributeToken(this.#triggerElement, 'aria-controls', this.#listElement.id);
       Object.assign(this.#triggerElement, { ariaExpanded: 'false', ariaHasPopup: 'true' });
       this.#triggerElement.id ||= `menu-trigger-${id}`;
-
-      if (!this.#isFocusable(this.#triggerElement)) {
-        Object.assign(this.#triggerElement, { ariaDisabled: 'true', tabIndex: '-1' });
-        this.#triggerElement.style.setProperty('pointer-events', 'none');
-      }
-
       this.#triggerElement.addEventListener('click', this.#onTriggerClick, { signal });
       this.#triggerElement.addEventListener('keydown', this.#onTriggerKeyDown, { signal });
-      this.#parentMenu || this.#buttons.push(new Button(this.#triggerElement));
+      this.#parentMenu || this.#buttons.push(new Button(this.#triggerElement, { internal: true }));
       addAttributeToken(this.#listElement, 'aria-labelledby', this.#triggerElement.id);
     }
 
+    this.#triggerElement && this.#listElement.setAttribute('popover', 'manual');
     this.#listElement.setAttribute('role', 'menu');
     this.#listElement.addEventListener('keydown', this.#onListKeyDown, { signal });
     saveAttributes(this.#itemElements, [
       'aria-disabled',
-      'data-menu-disabled',
+      'data-disabled',
       'role',
       'style',
       'tabindex',
@@ -250,8 +235,7 @@ export class Menu {
         submenu && this.#submenus.push(submenu);
       } else if (isDisabled) {
         item.setAttribute('aria-disabled', 'true');
-        item.setAttribute('data-menu-disabled', '');
-        item.style.setProperty('pointer-events', 'none');
+        item.setAttribute('data-disabled', '');
       }
 
       [...this.#checkboxItemElements, ...this.#radioItemElements].includes(item) ||
@@ -262,7 +246,7 @@ export class Menu {
         item.addEventListener('pointerleave', this.#onItemPointerLeave, { signal });
       }
 
-      this.#buttons.push(new Button(item));
+      this.#buttons.push(new Button(item, { internal: true }));
     }
 
     for (const item of this.#checkboxItemElements) {
@@ -280,11 +264,11 @@ export class Menu {
       direction: 'vertical',
       noMemory: true,
       noStart: !!this.#triggerElement,
-      selector: `${selector.item}:not(:scope ${selector.list} *, [data-menu-disabled])`,
+      selector: `${selector.item}:not(:scope ${selector.list} *, [data-disabled])`,
       typeahead: true,
       wrap: true,
     });
-    Menu.#menus.push(this);
+    Menu.#instances.push(this);
     this.#parentMenu || this.#element.setAttribute('data-menu-initialized', '');
   }
 
@@ -316,7 +300,7 @@ export class Menu {
 
     (this.#insideElements.some((v) => v.contains(target)) &&
       !target.hasAttribute('data-portal-sentinel')) ||
-      this.#toggle(false);
+      this.#toggle(false, 0, false);
   };
 
   #onInsidePointerDown = (event: PointerEvent): void => {
@@ -352,16 +336,51 @@ export class Menu {
     this.#toggle(true, key !== 'ArrowUp' ? 0 : -1);
   };
 
-  #onListKeyDown = (event: KeyboardEvent): void => {
-    const { key, shiftKey } = event;
-
-    if (key === 'Tab' && ((!this.#triggerElement && shiftKey) || !shiftKey)) {
+  #onListAnimationFinish(): void {
+    if (this.#triggerElement?.ariaExpanded === 'true') {
       return;
     }
 
-    if (shiftKey && key === 'Tab') {
-      this.#toggle(false);
-      this.#triggerElement?.focus();
+    this.#cleanupPopover?.();
+    this.#cleanupPopover = null;
+    this.#cleanupPortal?.();
+    this.#cleanupPortal = null;
+
+    if (!this.#listElement) {
+      return;
+    }
+
+    try {
+      this.#listElement.hidePopover();
+    } catch {}
+
+    this.#listElement.removeAttribute('data-placement');
+    const { style } = this.#listElement;
+
+    for (const prop of ['--menu-list-transform-origin', 'position', 'left', 'top'] as const) {
+      style.removeProperty(prop);
+    }
+
+    style.cssText || this.#listElement.removeAttribute('style');
+    this.#arrowElement?.removeAttribute('style');
+  }
+
+  #onListKeyDown = (event: KeyboardEvent): void => {
+    const { defaultPrevented, key, altKey, ctrlKey, metaKey, shiftKey } = event;
+
+    if (key === 'Tab') {
+      if (defaultPrevented || altKey || ctrlKey || metaKey) {
+        return;
+      }
+
+      const root = this.#getRootMenu();
+
+      if (shiftKey && (root.#triggerElement || root !== this)) {
+        event.preventDefault();
+        root.#toggle(false, 0, false);
+        (root.#triggerElement ?? this.#getSubRootMenu().#triggerElement)?.focus();
+      }
+
       return;
     }
 
@@ -382,12 +401,18 @@ export class Menu {
       return;
     }
 
-    if (this.#isFocusable(item)) {
-      this.#submenuTimer = setTimeout(() => {
+    if (!this.#isOpen() || !this.#isFocusable(item)) {
+      return;
+    }
+
+    this.#submenuTimer = setTimeout(() => {
+      this.#submenuTimer = undefined;
+
+      if (this.#isOpen()) {
         this.#submenus.map((v) => v.#toggle(v.#triggerElement === item));
         item.focus({ focusVisible: false });
-      }, this.#settings.delay);
-    }
+      }
+    }, this.#settings.delay);
   };
 
   #onItemPointerLeave = (): void => {
@@ -416,57 +441,59 @@ export class Menu {
       ?.map((v) => v.setAttribute('aria-checked', `${v === item}`));
   };
 
-  #toggle(shouldOpen: boolean, initialFocusIndex = 0): void {
+  #toggle(shouldOpen: boolean, initialFocusIndex = 0, restoreFocus = true): void {
+    // Prevent opening if parent menu is closed
+    if (shouldOpen && this.#parentMenu && !this.#parentMenu.#isOpen()) {
+      return;
+    }
+
+    if (!this.#listElement) {
+      return;
+    }
+
     if (this.#triggerElement) {
       if (this.#triggerElement.ariaExpanded === `${shouldOpen}`) {
         return;
       }
+
       this.#triggerElement.setAttribute('aria-expanded', `${shouldOpen}`);
+      this.#listElement.toggleAttribute('data-open', shouldOpen);
     } else if (!this.#submenus.length) {
       return;
     }
-
     if (shouldOpen) {
-      Menu.#menus.filter((v) => !v.#containsInside(this.#element)).map((v) => v.#toggle(false));
-
-      if (!this.#listElement) {
-        return;
-      }
-
+      Menu.#instances
+        .filter((v) => !v.#containsInside(this.#element))
+        .map((v) => v.#toggle(false, 0, false));
       const { style } = this.#listElement;
 
-      if (!this.#parentMenu && this.#triggerElement) {
+      if (this.#triggerElement && !this.#cleanupPortal) {
         style.setProperty('position', 'fixed');
-        this.#cleanupPortal = createPortal(this.#listElement);
-        requestAnimationFrame(() => style.removeProperty('position'));
+        this.#cleanupPortal = createPortal(this.#listElement, document.body, {
+          anchor: this.#getRootMenu().#listElement,
+        });
+        requestAnimationFrame(() => style.setProperty('position', 'absolute'));
       }
 
-      requestAnimationFrame(() => this.#listElement?.setAttribute('data-menu-open', ''));
-      Object.assign(style, { display: 'block', opacity: '0' });
+      this.#listElement.showPopover();
       this.#triggerElement && this.#updatePopover();
-
-      const focus = (): void => {
-        this.#itemElements
-          .filter(this.#isFocusable)
-          .at(initialFocusIndex)
-          ?.focus({ focusVisible: Menu.#shouldFocusVisible });
-      };
-
-      !this.#parentMenu ? focus() : requestAnimationFrame(focus);
+      this.#itemElements
+        .filter(this.#isFocusable)
+        .at(initialFocusIndex)
+        ?.focus({ focusVisible: Menu.#shouldFocusVisible });
     } else {
       this.#clearSubmenuTimer();
-      this.#submenus.map((v) => v.#toggle(false));
+      this.#submenus.map((v) => v.#toggle(false, 0, restoreFocus));
       const active = getActiveElement();
 
       if (!(active instanceof HTMLElement)) {
         return;
       }
 
-      this.#triggerElement &&
+      restoreFocus &&
+        this.#triggerElement &&
         this.#containsInside(active) &&
-        requestAnimationFrame(() =>
-          this.#triggerElement?.focus({ focusVisible: Menu.#shouldFocusVisible }),
-        );
+        this.#triggerElement.focus({ focusVisible: Menu.#shouldFocusVisible });
     }
 
     // Skip if not in popover mode
@@ -474,78 +501,14 @@ export class Menu {
       return;
     }
 
+    onAnimationsEnd(this.#listElement, this.#onListAnimationFinish.bind(this));
+
     /*/
     // Fire onChange event if needed
-    if (this.#parentMenu ? !this.#parentMenu.#triggerElement : true) {
+    if (!this.#parentMenu ? true : !this.#parentMenu.#triggerElement) {
       console.log(`Menu.onChange({ state: '${shouldOpen ? 'open' : 'close'}' })`);
     }
     //*/
-
-    if (!this.#listElement) {
-      return;
-    }
-
-    if (!shouldOpen) {
-      this.#listElement.removeAttribute('data-menu-open');
-      this.#cleanupPopover?.();
-      this.#cleanupPopover = null;
-    }
-
-    const opacity = getComputedStyle(this.#listElement).getPropertyValue('opacity');
-    this.#animation?.cancel();
-    const animation = this.#listElement.animate(
-      { opacity: shouldOpen ? [opacity, '1'] : [opacity, '0'] },
-      { duration: this.#settings.animation.duration, easing: 'ease' },
-    );
-    this.#animation = animation;
-
-    const cleanupAnimation = (): void => {
-      if (this.#animation === animation) {
-        this.#animation = null;
-      }
-    };
-
-    const { signal } = this.#controller ?? new AbortController();
-    this.#animation.addEventListener('cancel', cleanupAnimation, { once: true, signal });
-
-    this.#animation.addEventListener(
-      'finish',
-      () => {
-        if (this.#animation !== animation) {
-          return;
-        }
-
-        cleanupAnimation();
-
-        if (!this.#listElement) {
-          return;
-        }
-
-        const { style } = this.#listElement;
-
-        if (!shouldOpen) {
-          this.#cleanupPortal?.();
-          this.#cleanupPortal = null;
-          this.#listElement.removeAttribute('data-menu-placement');
-          style.setProperty('display', 'none');
-
-          for (const name of ['left', 'top', 'transform-origin'] as const) {
-            style.removeProperty(name);
-          }
-
-          if (!this.#arrowElement) {
-            return;
-          }
-
-          for (const name of ['bottom', 'left', 'right', 'rotate', 'top'] as const) {
-            this.#arrowElement.style.removeProperty(name);
-          }
-        }
-
-        style.removeProperty('opacity');
-      },
-      { once: true, signal },
-    );
   }
 
   #clearSubmenuTimer(): void {
@@ -559,8 +522,32 @@ export class Menu {
     return this.#insideElements.some((v) => v.contains(element));
   }
 
+  #getRootMenu(): Menu {
+    let current: Menu = this;
+
+    while (current.#parentMenu) {
+      current = current.#parentMenu;
+    }
+
+    return current;
+  }
+
+  #getSubRootMenu(): Menu {
+    let current: Menu = this;
+
+    while (current.#parentMenu && current.#parentMenu !== this.#getRootMenu()) {
+      current = current.#parentMenu;
+    }
+
+    return current;
+  }
+
   #isFocusable(element: HTMLElement): boolean {
-    return !element.hasAttribute('data-menu-disabled') && !element.hasAttribute('disabled');
+    return !element.hasAttribute('data-disabled') && !element.hasAttribute('disabled');
+  }
+
+  #isOpen(): boolean {
+    return !this.#triggerElement || this.#triggerElement.ariaExpanded === 'true';
   }
 
   #updatePopover(): void {
@@ -584,12 +571,10 @@ export class Menu {
             return;
           }
 
-          this.#listElement.setAttribute('data-menu-placement', placement);
-          Object.assign(
-            this.#listElement.style,
-            { left: `${lx}px`, top: `${ly}px` },
-            settings.transformOrigin ? { transformOrigin: TRANSFORM_ORIGINS[placement] } : {},
-          );
+          this.#listElement.setAttribute('data-placement', placement);
+          const style = this.#listElement.style;
+          style.setProperty('--menu-list-transform-origin', TRANSFORM_ORIGINS[placement]);
+          Object.assign(style, { left: `${lx}px`, top: `${ly}px` });
 
           if (!this.#arrowElement) {
             return;

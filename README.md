@@ -37,14 +37,10 @@ new Menu(element, options);
 
 ```ts
 interface MenuOptions {
-  animation?: {
-    duration?: number;         // ms (default: 300)
-  };
   delay?: number;              // ms (default: 200)
   popover?: {
     menu?: MenuPopoverOptions;
     submenu?: MenuPopoverOptions;
-    transformOrigin?: boolean; // default: true
   };
   selector?: {
     checkboxItem?: string;     // default: '[role="menuitemcheckbox"]'
@@ -97,10 +93,8 @@ menu.close();
 Destroys the instance and cleans up all event listeners and submenus.
 
 ```ts
-menu.destroy(force);
-// => Promise<void>
-//
-// force (optional): If true, skips waiting for animations to finish.
+menu.destroy();
+// => void
 ```
 
 ### `open`
@@ -116,4 +110,4 @@ https://y14e.github.io/menu/
 
 ## Credits
 
-* [Floating UI](https://floating-ui.com/)
+- [Floating UI](https://floating-ui.com/)

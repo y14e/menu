@@ -1,14 +1,10 @@
 import type { Middleware, Placement } from '@floating-ui/dom';
 
 export interface MenuOptions {
-  animation: {
-    duration: number;
-  };
   delay: number;
   popover: {
     menu: MenuPopoverOptions;
     submenu: MenuPopoverOptions;
-    transformOrigin: boolean;
   };
   selector: {
     checkboxItem: string;

@@ -12,7 +12,6 @@ export function resolveOptions(defaults: Options, source: Partial<Options>): Opt
   const merged = {
     ...defaults,
     ...source,
-    animation: { ...defaults.animation, ...(source.animation ?? {}) },
     popover: {
       ...defaults.popover,
       ...(source.popover ?? {}),
@@ -27,20 +26,6 @@ export function resolveOptions(defaults: Options, source: Partial<Options>): Opt
     },
     selector: { ...defaults.selector, ...(source.selector ?? {}) },
   };
-  const mergedAnimation = merged.animation;
-  const duration = mergedAnimation.duration;
-  const defaultAnimation = defaults.animation;
-
-  if (typeof duration !== 'number' || Number.isNaN(duration)) {
-    const duration = defaultAnimation.duration;
-    console.warn(`Invalid animation duration. Fallback: ${duration} (ms).`);
-    mergedAnimation.duration = duration;
-  }
-
-  if (duration < 0) {
-    console.warn('Invalid animation duration. Fallback: 0 (ms).');
-    mergedAnimation.duration = 0;
-  }
 
   const mergedPopover = merged.popover;
   const mergedPopoverMenu = mergedPopover.menu;
@@ -84,12 +69,6 @@ export function resolveOptions(defaults: Options, source: Partial<Options>): Opt
     const placement = defaultPopoverSubmenu.placement;
     console.warn(`Invalid popover submenu placement option. Fallback: ${placement}.`);
     mergedPopoverSubmenu.placement = placement;
-  }
-
-  if (typeof mergedPopover.transformOrigin !== 'boolean') {
-    const transformOrigin = defaultPopover.transformOrigin;
-    console.warn(`Invalid popover transformOrigin option. Fallback: ${transformOrigin}.`);
-    mergedPopover.transformOrigin = transformOrigin;
   }
 
   const { selector } = merged;
