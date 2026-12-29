@@ -61,15 +61,15 @@ export class Menu {
 
     this.#element = element;
     this.#settings = resolveOptions(resolveOptions(defaults, Menu.defaults), options);
-    const { trigger, item, list, group } = this.#settings.selector;
+    const { selector } = this.#settings;
     this.#insideElements = [
       this.#element,
-      ...this.#element.querySelectorAll<HTMLElement>(`${list}`),
+      ...this.#element.querySelectorAll<HTMLElement>(`${selector.list}`),
     ];
     this.#triggerElement = this.#element.querySelector<HTMLElement>(
-      !this.#parentMenu ? trigger : item,
+      !this.#parentMenu ? selector.trigger : selector.item,
     );
-    this.#listElement = this.#element.querySelector<HTMLElement>(list);
+    this.#listElement = this.#element.querySelector<HTMLElement>(selector.list);
 
     if (!this.#listElement) {
       console.warn('Missing list element');
@@ -77,7 +77,9 @@ export class Menu {
     }
 
     this.#itemElements = [
-      ...this.#listElement.querySelectorAll<HTMLElement>(`${item}:not(:scope ${list} *)`),
+      ...this.#listElement.querySelectorAll<HTMLElement>(
+        `${selector.item}:not(:scope ${selector.list} *)`,
+      ),
     ];
 
     if (!this.#itemElements.length) {
@@ -97,15 +99,15 @@ export class Menu {
     }
 
     for (const item of this.#radioItemElements) {
-      let g = item.closest<HTMLElement>(group);
+      let group = item.closest<HTMLElement>(selector.group);
 
-      if (!g || !this.#element.contains(g)) {
-        g = this.#element;
+      if (!group || !this.#element.contains(group)) {
+        group = this.#element;
       }
 
-      const items = this.#radioItemElementsByGroup.get(g) ?? [];
+      const items = this.#radioItemElementsByGroup.get(group) ?? [];
       items.push(item);
-      this.#radioItemElementsByGroup.set(g, items);
+      this.#radioItemElementsByGroup.set(group, items);
     }
 
     if (
@@ -461,6 +463,7 @@ export class Menu {
     } else if (!this.#submenus.length) {
       return;
     }
+
     if (shouldOpen) {
       Menu.#instances
         .filter((v) => !v.#containsInside(this.#element))
