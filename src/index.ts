@@ -133,27 +133,26 @@ export class Menu {
   }
 
   close(): void {
+    this.#toggle(false);
+  }
+
+  destroy(): void {
     if (this.#isDestroyed) {
       return;
     }
 
     this.#toggle(false);
-  }
-
-  async destroy(): Promise<void> {
-    if (this.#isDestroyed) {
-      return;
-    }
-
     this.#isDestroyed = true;
+    this.#submenus.map((v) => v.destroy());
+    this.#submenus.length = 0;
     Menu.#instances = Menu.#instances.filter((v) => v !== this);
     this.#controller?.abort();
     this.#controller = null;
     this.#cleanupRovingTabIndex?.();
     this.#cleanupRovingTabIndex = null;
     this.#clearSubmenuTimer();
-    this.#buttons.map((v) => v.destroy()).length = 0;
-    this.#submenus.map((v) => v.destroy()).length = 0;
+    this.#buttons.map((v) => v.destroy());
+    this.#buttons.length = 0;
     this.#onListAnimationFinish();
     this.#triggerElement && restoreAttributes(this.#triggerElement);
     this.#listElement && restoreAttributes(this.#listElement);
@@ -164,15 +163,12 @@ export class Menu {
     this.#itemElements.length = 0;
     this.#checkboxItemElements.length = 0;
     this.#radioItemElements.length = 0;
+    this.#arrowElement?.remove();
     this.#arrowElement = null;
     this.#element.removeAttribute(`data-menu-initialized`);
   }
 
   open(): void {
-    if (this.#isDestroyed) {
-      return;
-    }
-
     this.#toggle(true);
   }
 
@@ -444,6 +440,10 @@ export class Menu {
   };
 
   #toggle(shouldOpen: boolean, initialFocusIndex = 0, restoreFocus = true): void {
+    if (this.#isDestroyed) {
+      return;
+    }
+
     // Prevent opening if parent menu is closed
     if (shouldOpen && this.#parentMenu && !this.#parentMenu.#isOpen()) {
       return;
