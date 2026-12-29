@@ -455,8 +455,11 @@ export class Menu {
         .map((v) => v.#toggle(false, 0, false));
 
       if (this.#triggerElement) {
+        const { style } = this.#listElement;
+        style.setProperty('position', 'fixed');
         this.#listElement.showPopover();
         this.#updatePopover();
+        requestAnimationFrame(() => style.removeProperty('position'));
       }
 
       this.#itemElements
