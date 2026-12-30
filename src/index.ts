@@ -340,7 +340,7 @@ export class Menu {
     this.#listElement.removeAttribute('data-placement');
     const { style } = this.#listElement;
 
-    for (const prop of ['--menu-list-transform-origin', 'left', 'top'] as const) {
+    for (const prop of ['--menu-popover-transform-origin', 'left', 'top'] as const) {
       style.removeProperty(prop);
     }
 
@@ -455,11 +455,8 @@ export class Menu {
         .map((v) => v.#toggle(false, 0, false));
 
       if (this.#triggerElement) {
-        const { style } = this.#listElement;
-        style.setProperty('position', 'fixed');
         this.#listElement.showPopover();
         this.#updatePopover();
-        requestAnimationFrame(() => style.removeProperty('position'));
       }
 
       this.#itemElements
@@ -554,7 +551,7 @@ export class Menu {
 
           this.#listElement.setAttribute('data-placement', placement);
           const style = this.#listElement.style;
-          style.setProperty('--menu-list-transform-origin', TRANSFORM_ORIGINS[placement]);
+          style.setProperty('--menu-popover-transform-origin', TRANSFORM_ORIGINS[placement]);
           Object.assign(style, { left: `${lx}px`, top: `${ly}px` });
 
           if (!this.#arrowElement) {
