@@ -462,7 +462,7 @@ export class Menu {
       this.#itemElements
         .filter(this.#isFocusable)
         .at(initialFocusIndex)
-        ?.focus({ focusVisible: Menu.#shouldFocusVisible });
+        ?.focus({ focusVisible: Menu.#shouldFocusVisible, preventScroll: true /* Required */ });
     } else {
       this.#clearSubmenuTimer();
       this.#submenus.map((v) => v.#toggle(false, 0, restoreFocus));
