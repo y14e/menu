@@ -81,13 +81,10 @@ export class Menu {
     }
 
     for (const item of this.#itemElements) {
-      switch (item.role) {
-        case 'menuitemcheckbox':
-          this.#checkboxItemElements.push(item);
-          break;
-        case 'menuitemradio':
-          this.#radioItemElements.push(item);
-          break;
+      if ([...this.#element.querySelectorAll(selector.checkboxItem)].includes(item)) {
+        this.#checkboxItemElements.push(item);
+      } else if ([...this.#element.querySelectorAll(selector.radioItem)].includes(item)) {
+        this.#radioItemElements.push(item);
       }
     }
 
@@ -198,9 +195,9 @@ export class Menu {
       this.#triggerElement.addEventListener('keydown', this.#onTriggerKeyDown, { signal });
       this.#parentMenu || this.#buttons.push(new Button(this.#triggerElement, { internal: true }));
       addAttributeToken(this.#listElement, 'aria-labelledby', this.#triggerElement.id);
+      this.#listElement.setAttribute('popover', 'manual');
     }
 
-    this.#triggerElement && this.#listElement.setAttribute('popover', 'manual');
     this.#listElement.setAttribute('role', 'menu');
     this.#listElement.addEventListener('keydown', this.#onListKeyDown, { signal });
     saveAttributes(this.#itemElements, ['aria-disabled', 'role']);
@@ -211,7 +208,7 @@ export class Menu {
       if (parent?.querySelector(this.#settings.selector.list)) {
         const submenu = Menu.#create(parent, this.#settings, this);
         submenu && this.#submenus.push(submenu);
-      } else if (item.tabIndex < 0 && !('disabled' in item)) {
+      } else if (item.tabIndex < 0) {
         item.setAttribute('aria-disabled', 'true');
       }
 
