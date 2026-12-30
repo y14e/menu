@@ -185,11 +185,9 @@ export class Menu {
     if (this.#triggerElement) {
       saveAttributes(this.#triggerElement, [
         'aria-controls',
-        'aria-disabled',
         'aria-expanded',
         'aria-haspopup',
         'id',
-        'tabindex',
       ]);
       const id = generateBase62Random(4);
       this.#listElement.id ||= `menu-list-${id}`;
@@ -205,24 +203,16 @@ export class Menu {
     this.#triggerElement && this.#listElement.setAttribute('popover', 'manual');
     this.#listElement.setAttribute('role', 'menu');
     this.#listElement.addEventListener('keydown', this.#onListKeyDown, { signal });
-    saveAttributes(this.#itemElements, [
-      'aria-disabled',
-      'data-disabled',
-      'role',
-      'style',
-      'tabindex',
-    ]);
+    saveAttributes(this.#itemElements, ['aria-disabled', 'role']);
 
     for (const item of this.#itemElements) {
       const parent = item.parentElement;
-      const isDisabled = item.hasAttribute('disabled') || item.tabIndex < 0;
 
       if (parent?.querySelector(this.#settings.selector.list)) {
         const submenu = Menu.#create(parent, this.#settings, this);
         submenu && this.#submenus.push(submenu);
-      } else if (isDisabled) {
+      } else if (item.tabIndex < 0 && !('disabled' in item)) {
         item.setAttribute('aria-disabled', 'true');
-        item.setAttribute('data-disabled', '');
       }
 
       [...this.#checkboxItemElements, ...this.#radioItemElements].includes(item) ||
@@ -251,7 +241,7 @@ export class Menu {
       direction: 'vertical',
       noMemory: true,
       noStart: !!this.#triggerElement,
-      selector: `${selector.item}:not(:scope ${selector.list} *, [data-disabled])`,
+      selector: `${selector.item}:not(:scope ${selector.list} *, [aria-disabled='true'])`,
       typeahead: true,
       wrap: true,
     });
@@ -521,7 +511,7 @@ export class Menu {
   }
 
   #isFocusable(element: HTMLElement): boolean {
-    return !element.hasAttribute('data-disabled') && !element.hasAttribute('disabled');
+    return element.ariaDisabled !== 'true' && !element.hasAttribute('disabled');
   }
 
   #isOpen(): boolean {
