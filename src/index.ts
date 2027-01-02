@@ -81,9 +81,9 @@ export class Menu {
     }
 
     for (const item of this.#itemElements) {
-      if ([...this.#element.querySelectorAll(selector.checkboxItem)].includes(item)) {
+      if (item.matches(selector.checkboxItem)) {
         this.#checkboxItemElements.push(item);
-      } else if ([...this.#element.querySelectorAll(selector.radioItem)].includes(item)) {
+      } else if (item.matches(selector.radioItem)) {
         this.#radioItemElements.push(item);
       }
     }
@@ -133,7 +133,7 @@ export class Menu {
 
     this.#toggle(false);
     this.#isDestroyed = true;
-    this.#submenus.map((v) => v.destroy());
+    this.#submenus.forEach((v) => v.destroy());
     this.#submenus.length = 0;
     Menu.#instances = Menu.#instances.filter((v) => v !== this);
     this.#controller?.abort();
@@ -141,7 +141,7 @@ export class Menu {
     this.#cleanupRovingTabIndex?.();
     this.#cleanupRovingTabIndex = null;
     this.#clearSubmenuTimer();
-    this.#buttons.map((v) => v.destroy());
+    this.#buttons.forEach((v) => v.destroy());
     this.#buttons.length = 0;
     this.#onListAnimationFinish();
     this.#triggerElement && restoreAttributes(this.#triggerElement);
@@ -195,10 +195,10 @@ export class Menu {
       this.#triggerElement.addEventListener('keydown', this.#onTriggerKeyDown, { signal });
       this.#parentMenu || this.#buttons.push(new Button(this.#triggerElement, { internal: true }));
       addAttributeToken(this.#listElement, 'aria-labelledby', this.#triggerElement.id);
-      this.#listElement.setAttribute('popover', 'manual');
+      this.#listElement.popover = 'manual';
     }
 
-    this.#listElement.setAttribute('role', 'menu');
+    this.#listElement.role = 'menu';
     this.#listElement.addEventListener('keydown', this.#onListKeyDown, { signal });
     saveAttributes(this.#itemElements, ['aria-disabled', 'role']);
 
@@ -209,11 +209,12 @@ export class Menu {
         const submenu = Menu.#create(parent, this.#settings, this);
         submenu && this.#submenus.push(submenu);
       } else if (item.tabIndex < 0) {
-        item.setAttribute('aria-disabled', 'true');
+        item.ariaDisabled = 'true';
       }
 
-      [...this.#checkboxItemElements, ...this.#radioItemElements].includes(item) ||
-        item.setAttribute('role', 'menuitem');
+      if (![...this.#checkboxItemElements, ...this.#radioItemElements].includes(item)) {
+        item.role = 'menuitem';
+      }
 
       if (this.#triggerElement) {
         item.addEventListener('pointerenter', this.#onItemPointerEnter, { signal });
@@ -224,12 +225,12 @@ export class Menu {
     }
 
     for (const item of this.#checkboxItemElements) {
-      item.setAttribute('role', 'menuitemcheckbox');
+      item.role = 'menuitemcheckbox';
       item.addEventListener('click', this.#onCheckboxItemClick, { signal });
     }
 
     for (const item of this.#radioItemElements) {
-      item.setAttribute('role', 'menuitemradio');
+      item.role = 'menuitemradio';
       item.addEventListener('click', this.#onRadioItemClick, { signal });
     }
 
@@ -379,7 +380,7 @@ export class Menu {
       this.#submenuTimer = undefined;
 
       if (this.#isOpen()) {
-        this.#submenus.map((v) => v.#toggle(v.#triggerElement === item));
+        this.#submenus.forEach((v) => v.#toggle(v.#triggerElement === item));
         item.focus({ focusVisible: false });
       }
     }, this.#settings.delay);
@@ -396,7 +397,7 @@ export class Menu {
       return;
     }
 
-    item.setAttribute('aria-checked', `${item.ariaChecked !== 'true'}`);
+    item.ariaChecked = `${item.ariaChecked !== 'true'}`;
   };
 
   #onRadioItemClick = (event: MouseEvent): void => {
@@ -408,7 +409,7 @@ export class Menu {
 
     this.#radioItemElementsByGroup
       .get(item.closest<HTMLElement>(this.#settings.selector.group) ?? this.#element)
-      ?.map((v) => v.setAttribute('aria-checked', `${v === item}`));
+      ?.map((v) => (v.ariaChecked = `${v === item}`));
   };
 
   #toggle(shouldOpen: boolean, initialFocusIndex = 0, restoreFocus = true): void {
@@ -430,7 +431,7 @@ export class Menu {
         return;
       }
 
-      this.#triggerElement.setAttribute('aria-expanded', `${shouldOpen}`);
+      this.#triggerElement.ariaExpanded = `${shouldOpen}`;
       this.#listElement.toggleAttribute('data-open', shouldOpen);
     } else if (!this.#submenus.length) {
       return;
@@ -439,7 +440,7 @@ export class Menu {
     if (shouldOpen) {
       Menu.#instances
         .filter((v) => !v.#element.contains(this.#element))
-        .map((v) => v.#toggle(false, 0, false));
+        .forEach((v) => v.#toggle(false, 0, false));
 
       if (this.#triggerElement) {
         this.#listElement.showPopover();
@@ -452,7 +453,7 @@ export class Menu {
         ?.focus({ focusVisible: Menu.#shouldFocusVisible, preventScroll: true /* Required */ });
     } else {
       this.#clearSubmenuTimer();
-      this.#submenus.map((v) => v.#toggle(false, 0, restoreFocus));
+      this.#submenus.forEach((v) => v.#toggle(false, 0, restoreFocus));
       const active = getActiveElement();
 
       if (!(active instanceof HTMLElement)) {

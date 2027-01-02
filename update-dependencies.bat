@@ -1,4 +1,4 @@
 @echo off
 cd /d "%~dp0"
-call npm un @floating-ui/dom @y14e/animation @y14e/attribute-utils @y14e/basen @y14e/button @y14e/roving-tabindex
-call npm i @floating-ui/dom @y14e/animation @y14e/attribute-utils @y14e/basen @y14e/button @y14e/roving-tabindex
+call npm i @y14e/animation@latest @y14e/attribute-utils@latest @y14e/basen@latest @y14e/button@latest @y14e/roving-tabindex@latest
+cmd /k
